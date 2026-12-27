@@ -56,11 +56,11 @@ function draw() {
   }
   function marker(p: Point, color: string, size: number) {
     const [x,y] = project(p)
-    ctx.fillStyle = color + '38'
+    ctx!.fillStyle = color + '38'
     dot(x,y,size*2.5)
-    ctx.fillStyle = '#07111e'
+    ctx!.fillStyle = '#07111e'
     dot(x,y,size+2)
-    ctx.fillStyle = color
+    ctx!.fillStyle = color
     dot(x,y,size)
   }
   marker(props.place, '#fff7e5', 5)

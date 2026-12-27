@@ -1,8 +1,8 @@
-import type { D1Database, PagesFunction } from '@cloudflare/workers-types'
+import type { D1Database, PagesFunction, Response as WorkerResponse } from '@cloudflare/workers-types'
 
 const json = (body: object, status = 200) => Response.json(body, {
   status, headers: { 'Cache-Control': 'no-store' },
-})
+}) as unknown as WorkerResponse
 
 async function fingerprint(ip: string, bucket: number) {
   const bytes = new TextEncoder().encode(bucket + '/' + ip)
