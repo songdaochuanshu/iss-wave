@@ -1,8 +1,8 @@
 # 对空间站挥手 · ISS Wave
 
-国际空间站（ISS）何时飞过，应该往哪儿看？选一个城市或允许定位，用倒计时、实时地面轨迹和手机罗盘寻找空间站，向它挥手。无需注册，无分析脚本。界面为中文。
+国际空间站、天宫空间站、哈勃望远镜，谁先飞过头顶？选择城市或允许定位，用夜空穹顶预演轨迹，在过境时用手机罗盘寻找目标并挥手。无需注册，无分析脚本。界面为中文。
 
-Find the next International Space Station pass, follow its ground track and point your phone toward it. Wave together without an account or analytics. The mobile-first interface is in Chinese.
+Preview upcoming ISS, Tiangong and Hubble passes in the sky dome. Follow the selected target with a phone compass during the pass. Wave together without an account or analytics. The mobile-first interface is in Chinese.
 
 ## 本地运行 / Local development
 
@@ -15,8 +15,15 @@ npm run dev
 
 - Vue 3 + TypeScript + Vite。单独运行 Vite 时没有 Pages Functions，挥手会显示本机次数。正式构建命令为 `npm run build`，输出目录为 `dist`。
 - Vue 3 + TypeScript + Vite. Standalone Vite has no Pages Functions, so waves use the device counter. The production build command is `npm run build`, with output in `dist`.
-- 默认北京。点顶部地点可选 32 个城市或请求浏览器定位。过境时间使用设备时区，星历时间使用 UTC。定位和传感器一般要求 HTTPS 或 localhost。过境前 15 分钟到结束期间可点「开启罗盘」授权，竖屏、屏幕向上、手机顶部朝向目标。无法获得绝对朝向时请使用文字方位。
-- Beijing is the default. Tap the location to choose one of 32 cities or request Geolocation. Pass times use the device time zone and orbital epochs use UTC. Location and orientation generally require HTTPS or localhost. From 15 minutes before rise through set, tap the compass control to grant permission. Hold the phone in portrait, screen up, top edge pointing at the target. Text guidance remains available without an absolute heading.
+- 默认北京。点顶部地点可选 32 个城市或请求浏览器定位。过境时间使用设备时区，星历时间使用 UTC。定位和传感器一般要求 HTTPS 或 localhost。点「开启罗盘」授权，竖屏、屏幕向上、手机顶部朝向目标。无法获得绝对朝向时请使用文字方位。
+- Beijing is the default. Tap the location to choose one of 32 cities or request Geolocation. Pass times use the device time zone and orbital epochs use UTC. Location and orientation generally require HTTPS or localhost. Tap the compass control to grant permission. Hold the phone in portrait, screen up, top edge pointing at the target. Text guidance remains available without an absolute heading.
+
+## 夜空穹顶 / Sky dome
+
+- 每个目标优先选取未来 48 小时内最高仰角至少 10° 的下一趟，若没有则显示并标注最近的低仰角过境。列表按选出的升起时间排序。点顶部目标或列表切换。日记将旧记录归入 ISS，三个目标共享原有 D1 总数。
+- For each target the list prefers passes reaching 10° within 48 hours, falling back to a labeled low pass. Rows are sorted by the selected rise times. Choose a target from the top bar or list. Legacy diary entries belong to the ISS. All three share the existing D1 total.
+- 天幕按 SGP4 采样的方位、仰角绘制，视场和高度随过境缩放。过境前每 18 秒预演一次，过境时改为真实时间。背景星空与山景是装饰。左右拖动天幕或开启罗盘改变朝向。地图支持拖动、双指和滚轮缩放。系统开启减少动态效果时，预演静止，实时位置仍按秒更新。
+- The dome scales the field and height to sampled azimuth and elevation. An 18-second rehearsal becomes a real-time track during a pass. Stars and mountains are decorative. Drag or use the compass to turn. Pan and pinch or scroll to zoom the map. Reduced motion freezes rehearsals and keeps one-second live updates.
 
 ## 全网计数 / Shared counter
 
@@ -45,9 +52,15 @@ Coordinates and sensor readings stay on the device. Local storage keeps the plac
 
 ## 数据与精度 / Sources and accuracy
 
-- [CelesTrak ISS TLE](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE) · [公开镜像 / mirror](https://github.com/TukhaTukha/iss-tle) · [satellite.js](https://github.com/shashwatak/satellite-js)
-- 启动时使用镜像中的内置快照（2026-12-26 UTC），同时尝试获取新数据，每 4 小时刷新。来源与历元显示在过境参数下方。网络、跨域或数据异常时保留可用星历。超过 7 天会警告。轨道机动会使预报提前失准。
-- The bundled mirror snapshot (2026-12-26 UTC) is available immediately. The browser requests fresh elements on load and every four hours, retaining usable data on network, CORS or parsing failure. The source and epoch are shown with a warning after seven days. Maneuvers may invalidate predictions sooner.
+| 目标 / Target | CelesTrak CATNR | 镜像文件 / Mirror | 快照历元 / Snapshot UTC |
+| --- | --- | --- | --- |
+| 国际空间站 ISS | [25544](https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE) | stations.tle | 2026-12-27 |
+| 天宫 CSS (Tianhe) | [48274](https://celestrak.org/NORAD/elements/gp.php?CATNR=48274&FORMAT=TLE) | stations.tle | 2026-12-27 |
+| 哈勃 HST | [20580](https://celestrak.org/NORAD/elements/gp.php?CATNR=20580&FORMAT=TLE) | science.tle | 2026-12-26 |
+
+- [公开镜像 / Mirror](https://github.com/astrion-tech/celestrak-mirror/tree/main/tle) · [satellite.js](https://github.com/shashwatak/satellite-js)
+- 首屏使用镜像快照，启动及每 4 小时按编号独立请求 CelesTrak。主源异常或过旧时查询镜像，失败保留可用星历。界面显示所选目标的来源与 UTC 历元，超过 7 天警告。变轨会使预报提前失准。仅为 ISS 显示估计亮度。
+- Bundled mirror snapshots are used immediately. Each catalog number refreshes from CelesTrak on load and every four hours. Failed or stale responses trigger a mirror lookup. The last usable elements are retained. The selected source and UTC epoch are shown with a seven-day warning. Maneuvers may invalidate predictions sooner. Only ISS brightness is displayed.
 - SGP4 推算未来 48 小时地平线以上的过境，每 20 秒采样并细化升落和峰值，可能漏掉极短的擦边过境。地图每秒更新。亮度取最高点，使用距离、朗伯相位和圆柱地影近似，忽略姿态、云层、地形与大气消光。罗盘可能有磁偏角和校准误差。过境不保证肉眼可见。
 - SGP4 searches 48 hours above the geometric horizon in 20-second steps, refining rise, set and culmination. Brief grazing passes can be missed. The map updates every second. Peak brightness estimates use range, Lambertian phase and cylindrical Earth shadow, omitting attitude, weather, terrain and extinction. Compass calibration and declination affect pointing. A pass does not guarantee visibility.
 - [Natural Earth](https://www.naturalearthdata.com/) 公共领域陆地数据，经 [world-atlas](https://github.com/topojson/world-atlas) 的 land-110m 按 1.5° 采样为 Canvas 点阵。Public-domain Natural Earth land sampled at 1.5° intervals via world-atlas for the Canvas dot map.

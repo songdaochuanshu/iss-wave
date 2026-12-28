@@ -1,7 +1,7 @@
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import type { Pass } from '../lib/orbit'
 
-interface Entry { time: number; place: string; peak: number; waves: number }
+interface Entry { target?: string; time: number; place: string; peak: number; waves: number }
 interface Diary { total: number; entries: Entry[] }
 const key = 'iss-wave.diary.v1'
 
@@ -32,10 +32,10 @@ export function useWaves() {
     catch { persistent.value = false }
   }, { deep: true })
 
-  function record(pass: Pass, place: string, waved = false) {
-    let entry = diary.value.entries.find(e => e.place === place && Math.abs(e.time-pass.start) < 120000)
+  function record(pass: Pass, place: string, target: string, waved = false) {
+    let entry = diary.value.entries.find(e => (e.target ?? '国际空间站') === target && e.place === place && Math.abs(e.time-pass.start) < 120000)
     if (!entry) {
-      entry = { time: pass.start, place, peak: Math.round(pass.peak.el), waves: 0 }
+      entry = { target, time: pass.start, place, peak: Math.round(pass.peak.el), waves: 0 }
       diary.value.entries.unshift(entry)
     }
     if (waved) entry.waves++
@@ -58,12 +58,12 @@ export function useWaves() {
   })
   onUnmounted(() => clearInterval(interval))
 
-  async function wave(pass: Pass | null, place: string) {
+  async function wave(pass: Pass | null, place: string, target: string) {
     if (busy.value) return
     version++
     busy.value = true
     diary.value.total++
-    if (pass) record(pass, place, true)
+    if (pass) record(pass, place, target, true)
     feedback.value = '正在挥手…'
     const [result] = await Promise.all([request('POST'), new Promise(resolve => setTimeout(resolve, 900))])
     global.value = result?.total ?? null

@@ -1,86 +1,83 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import land from '../lib/land.json'
+import { computed, ref } from 'vue'
 import type { Point } from '../lib/places'
 import type { Orbit } from '../lib/ephemeris'
-import { ground } from '../lib/orbit'
+import WorldLayer from './WorldLayer.vue'
 
-const props = defineProps<{
+defineProps<{
   orbit: Orbit | null
   station: (Point & { height: number }) | null
   place: Point
   now: number
+  code: string
 }>()
-const canvas = ref<HTMLCanvasElement>()
-let resize: ResizeObserver | undefined
-
-function draw() {
-  const el = canvas.value
-  const ctx = el?.getContext('2d')
-  if (!el || !ctx || !el.clientWidth) return
-  const scale = el.clientWidth * Math.min(3, devicePixelRatio) / 720
-  el.width = Math.round(720*scale)
-  el.height = Math.round(360*scale)
-  ctx.scale(scale,scale)
-  function dot(x: number, y: number, r: number) {
-    ctx!.beginPath()
-    ctx!.arc(x, y, r, 0, Math.PI*2)
-    ctx!.fill()
-  }
-  // Inclusive row spans sampled from Natural Earth land at 1.5°.
-  ctx.fillStyle = '#405977'
-  land.forEach((row, i) => {
-    for (let j=0; j<row.length; j+=2) {
-      for (let x=row[j]; x<=row[j+1]; x++) dot(x*3, 12+i*3, 1.04)
-    }
-  })
-  const project = (p: Point) => [360 + p.lon*2, 180 - p.lat*2]
-  const sat = props.orbit?.sat
-  if (sat && props.station) {
-    for (const future of [false, true]) {
-      ctx.strokeStyle = '#ff924d'
-      ctx.lineWidth = 2
-      ctx.setLineDash(future ? [6,6] : [])
-      ctx.beginPath()
-      let last = Infinity
-      for (let i=0; i<=94; i++) {
-        try {
-          const [x,y] = project(ground(sat, props.now + (future ? i : -i)*30000))
-          if (Math.abs(x-last)>360) ctx.moveTo(x,y)
-          else ctx.lineTo(x,y)
-          last=x
-        } catch { break }
-      }
-      ctx.stroke()
-    }
-  }
-  function marker(p: Point, color: string, size: number) {
-    const [x,y] = project(p)
-    ctx!.fillStyle = color + '38'
-    dot(x,y,size*2.5)
-    ctx!.fillStyle = '#07111e'
-    dot(x,y,size+2)
-    ctx!.fillStyle = color
-    dot(x,y,size)
-  }
-  marker(props.place, '#fff7e5', 5)
-  if (props.station) marker(props.station, '#ff883c', 7)
-}
-onMounted(() => {
-  draw()
-  if (window.ResizeObserver && canvas.value) {
-    resize = new ResizeObserver(draw)
-    resize.observe(canvas.value)
-  }
+const viewport = ref<HTMLDivElement>()
+const camera = ref({ x: 0, y: 0, z: 1 })
+const transform = computed(() => {
+  const { x,y,z } = camera.value
+  return { transform: 'translate('+x+'px,'+y+'px) scale('+z+')', '--marker': 1/z }
 })
-watch(() => [props.now, props.orbit, props.place], draw, { flush: 'post' })
-onUnmounted(() => resize?.disconnect())
+const touches = new Map<number, {x: number; y: number}>()
+function focus() {
+  const [a,b] = touches.values()
+  if (!b) return { ...a, distance: 0 }
+  return { x: (a.x+b.x)/2, y: (a.y+b.y)/2, distance: Math.hypot(a.x-b.x,a.y-b.y) }
+}
+function zoom(ratio: number, x=0, y=0, dx=0, dy=0) {
+  const el = viewport.value
+  if (!el) return
+  const old = camera.value
+  const z = Math.max(1,Math.min(5,old.z*ratio))
+  const limit = (offset: number, size: number) => {
+    const max = size*(z-.55)/2
+    return Math.min(max,Math.max(-max,offset))
+  }
+  camera.value = {
+    z, x: limit(x+(old.x-x)*z/old.z+dx, el.clientWidth),
+    y: limit(y+(old.y-y)*z/old.z+dy, el.clientHeight),
+  }
+}
+function point(e: MouseEvent) {
+  const rect = viewport.value!.getBoundingClientRect()
+  return { x:e.clientX-rect.left-rect.width/2, y:e.clientY-rect.top-rect.height/2 }
+}
+function down(e: PointerEvent) {
+  viewport.value?.setPointerCapture(e.pointerId)
+  touches.set(e.pointerId,point(e))
+}
+function move(e: PointerEvent) {
+  if (!touches.has(e.pointerId)) return
+  const before = focus()
+  touches.set(e.pointerId,point(e))
+  const after = focus()
+  zoom(before.distance ? after.distance/before.distance : 1, before.x,before.y,after.x-before.x,after.y-before.y)
+}
+function wheel(e: WheelEvent) {
+  const p = point(e)
+  zoom(Math.exp(-e.deltaY*.002),p.x,p.y)
+}
 </script>
 
 <template>
-  <section>
-    <header><h2>实时轨道</h2><span class="signal" v-if="station">ISS · {{ Math.round(station.height) }} km</span></header>
-    <canvas ref="canvas" role="img" :aria-label="station ? '空间站纬度 ' + station.lat.toFixed(1) + ' 经度 ' + station.lon.toFixed(1) : '空间站位置暂不可用'"></canvas>
-    <div class="legend"><span>● 观测地</span><span>● 国际空间站</span><span>┄ 未来轨迹</span></div>
+  <section class="world">
+    <header><h2>世界轨道</h2><small>{{ code }} · {{ station ? Math.round(station.height)+' km' : '轨道暂不可用' }}</small></header>
+    <div class="viewport" ref="viewport" role="img" :aria-label="station ? '目标纬度 ' + station.lat.toFixed(1) + ' 经度 ' + station.lon.toFixed(1) : '观测地'"
+      @pointerdown="down" @pointermove="move" @lostpointercapture="touches.delete($event.pointerId)" @wheel.prevent="wheel">
+      <WorldLayer :orbit :station :place :now :style="transform"/>
+    </div>
+    <header>
+      <small>● 观测地　<span class="accent">● {{ code }}　┄ 未来轨迹</span></small>
+      <div class="tools">
+        <button aria-label="缩小" @click="zoom(1/1.4)">−</button>
+        <button @click="camera={ x:0,y:0,z:1 }">复位</button>
+        <button aria-label="放大" @click="zoom(1.4)">＋</button>
+      </div>
+    </header>
   </section>
 </template>
+
+<style scoped>
+.viewport { overflow:hidden; position:relative; aspect-ratio:2; touch-action:none; cursor:grab; margin-top:14px; background:#06101d }
+.viewport:active { cursor:grabbing }
+.tools button { min-width:36px; font-size:14px }
+</style>

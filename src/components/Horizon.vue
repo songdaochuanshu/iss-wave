@@ -1,90 +1,55 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
-import StationArt from './StationArt.vue'
+import { landscape, randomSequence } from '../sky/landscape'
 
 const sky = ref<HTMLCanvasElement>()
-let watcher: ResizeObserver | undefined
-
-// Seeded stars and scattered night lights stay still as the countdown changes.
+let resize: ResizeObserver | undefined
+const random = randomSequence(20580)
+const stars = Array.from({length: 58}, () => ({
+  left: random()*100+'%', top: random()*76+'%', animationDelay: -random()*6+'s',
+  animationDuration: 2+random()*4+'s', width: .9+random()*1.8+'px',
+}))
 function paint() {
   const el = sky.value
   const ctx = el?.getContext('2d')
-  if (!el || !ctx) return
-  const w = el.clientWidth, h = el.clientHeight
-  const scale = Math.min(devicePixelRatio, 2)
-  el.width = w*scale
-  el.height = h*scale
+  if (!el || !ctx || !el.clientWidth) return
+  const scale = Math.min(2, devicePixelRatio)
+  el.width = el.clientWidth*scale
+  el.height = el.clientHeight*scale
   ctx.scale(scale,scale)
-  let seed = 25544
-  function random() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    return seed / 4294967296
-  }
-  function glow(x: number, y: number, size: number, color: string) {
-    const g = ctx!.createRadialGradient(x,y,0,x,y,size)
-    g.addColorStop(0,color)
-    g.addColorStop(1,'transparent')
-    ctx!.fillStyle = g
-    ctx!.fillRect(x-size,y-size,size*2,size*2)
-  }
-  for (let i=0; i<w*h/380; i++) {
-    const x = w*random(), y = h*random()
-    const r = .2 + random()**6 * 1.4
-    if (r>1.45) glow(x,y,5,'#9cceff70')
-    ctx.fillStyle = random()>.5 ? '#fff4df' : '#aed7ff'
-    ctx.globalAlpha = .24 + random()*.7
-    ctx.fillRect(x,y,r,r)
-    ctx.globalAlpha = 1
-  }
-
-  const top = h-123, radius = Math.max(w*1.16,680)
-  const limb = (x: number) => top + radius - Math.sqrt(radius**2-(x-w/2)**2)
-  const earth = ctx.createRadialGradient(w/2,top+radius, radius-128,w/2,top+radius,radius+130)
-  for (const [distance,color] of [
-    [-128,'#050c17'],[-77,'#071222'],[-33,'#112943'],[-10,'#245280'],
-    [-3,'#6eb8fe'],[0,'#dcf4ff'],[1,'#92cdff'],[4,'#3c97f3cc'],
-    [18,'#1a69be6b'],[50,'#1263b531'],[130,'#0d3e7500'],
-  ] as const) earth.addColorStop((distance+128)/258,color)
-  ctx.fillStyle = earth
-  ctx.fillRect(0,top-130,w,260)
-  ctx.globalCompositeOperation = 'lighter'
-  for (let i=0; i<w*.13; i++) {
-    const center = w*random(), depth = 8+random()**1.8*86
-    const spread = 6+random()*34
-    for (let j=0; j<100; j++) {
-      const offset = (random()-random())*spread
-      const x = center+offset
-      const y = limb(x) + depth + Math.sin(offset*.2)*2 + (random()-random())*depth*.24
-      ctx.fillStyle = random()>.24 ? '#ffb365' : '#ffe7bc'
-      ctx.globalAlpha = (1-depth/105)*random()*.8
-      ctx.fillRect(x,y,random()*1.6,random()*.95)
-      if (j%12===0) glow(x,y,6,'#f2955030')
-    }
-  }
-  ctx.globalAlpha = 1
-  glow(w*.5,top,85,'#69baff52')
-  ctx.globalCompositeOperation = 'source-over'
-  const fade = ctx.createLinearGradient(0,top,0,h)
-  fade.addColorStop(0,'#050c1700')
-  fade.addColorStop(1,'#050c17')
-  ctx.fillStyle = fade
-  ctx.fillRect(0,top,w,h-top)
+  landscape(ctx,el.clientWidth,el.clientHeight)
 }
 onMounted(() => {
   paint()
   if (window.ResizeObserver && sky.value) {
-    watcher = new ResizeObserver(paint)
-    watcher.observe(sky.value)
+    resize = new ResizeObserver(paint)
+    resize.observe(sky.value)
   }
 })
-onUnmounted(() => watcher?.disconnect())
+onUnmounted(() => resize?.disconnect())
 </script>
 
 <template>
-  <div class="scene" aria-hidden="true"><canvas ref="sky"></canvas>
-    <svg class="flight" viewBox="0 0 600 150" preserveAspectRatio="none">
-      <path d="M-10 146Q280 12 610 11" fill="none" stroke="#f9ca95" stroke-opacity=".52" stroke-dasharray="4 6"/>
+  <div class="scene" aria-hidden="true">
+    <canvas ref="sky"/>
+    <svg class="constellation" viewBox="0 0 200 100" fill="none">
+      <path d="m8 16 35 4 22 17 30 9 53-12 30 32-56 16-27-36" stroke="#bed7f4" stroke-width=".7" opacity=".52"/>
+      <g fill="#f4f9ff">
+        <circle cx="8" cy="16" r="1.8"/><circle cx="43" cy="20" r="1.1"/><circle cx="65" cy="37" r="1.6"/>
+        <circle cx="95" cy="46" r="1.5"/><circle cx="148" cy="34" r="2"/><circle cx="178" cy="66" r="1.4"/><circle cx="122" cy="82" r="1.7"/>
+      </g>
     </svg>
-    <StationArt/>
+    <i v-for="(star,i) in stars" :key="i" :style="star"/>
   </div>
 </template>
+
+<style scoped>
+.scene,.scene canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.scene { z-index:-1; background:linear-gradient(#030915,#163354); animation:arrive 1.4s ease-out }
+.constellation { position:absolute; left:4%; top:43%; width:clamp(89px,18vw,240px); transform:rotate(-22deg); opacity:.7 }
+.scene i { position:absolute; aspect-ratio:1; border-radius:50%; background:#f2fbff; box-shadow:0 0 6px #9bc7ff; animation:blink infinite alternate }
+.scene i:nth-child(9n)::before,.scene i:nth-child(9n)::after { content:''; position:absolute; background:#c1deff80; inset:-4px 35% }
+.scene i:nth-child(9n)::after { transform:rotate(90deg) }
+@keyframes blink { from { opacity:.16; transform:scale(.7) } to { opacity:1; transform:scale(1.1) } }
+@keyframes arrive { from { opacity:0; transform:scale(1.05) } }
+</style>
