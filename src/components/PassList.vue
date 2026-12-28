@@ -36,3 +36,26 @@ defineEmits<{ select: [id: number] }>()
     <p>按升起时间推荐最大仰角达到 10° 的过境。低仰角记录仅供参考。星历时间为 UTC。</p>
   </section>
 </template>
+
+<style scoped>
+header { margin-bottom:18px }
+button {
+  width:100%; display:grid; grid-template-columns:auto 1fr auto auto;
+  text-align:left; gap:5px clamp(8px,1.6vw,24px); border-top:1px solid var(--line); padding:14px 0;
+}
+button[aria-pressed=true],button:hover,.craft { color:var(--target) }
+small { display:block; color:var(--muted); font-size:12px; margin-top:3px }
+.until { font:17px var(--mono); text-align:right }
+.until small { font:12px/1.65 system-ui }
+.low { grid-column:3/-1; text-align:right; color:var(--muted) }
+.low small { color:var(--orange) }
+.epoch { grid-column:2/-1; font-size:12px }
+p { font-size:12px; margin:10px 0 }
+[role=status] { color:var(--ink); font-size:14px }
+.order-move { transition:transform .45s ease }
+@media (max-width:380px) {
+  button { gap:4px; font-size:14px }
+  small { font-size:11px }
+  .until { font-size:15px }
+}
+</style>

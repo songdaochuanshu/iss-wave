@@ -6,6 +6,7 @@ import type { Orbit } from '../lib/ephemeris'
 import { ground } from '../lib/orbit'
 
 const props = defineProps<{
+  accent?: string
   orbit?: Orbit | null
   station?: (Point & { height: number }) | null
   place: Point
@@ -25,7 +26,19 @@ function drawTerrain(width: number, height: number, scale: number) {
   const ctx = terrain.getContext('2d')
   if (!ctx) return
   ctx.scale(scale, scale)
-  ctx.fillStyle = '#405977'
+  ctx.strokeStyle = '#afcad120'
+  ctx.lineWidth = .8
+  ctx.beginPath()
+  for (let x=0; x<=720; x+=60) {
+    ctx.moveTo(x,0)
+    ctx.lineTo(x,360)
+  }
+  for (let y=0; y<=360; y+=60) {
+    ctx.moveTo(0,y)
+    ctx.lineTo(720,y)
+  }
+  ctx.stroke()
+  ctx.fillStyle = '#48667e'
   ctx.beginPath()
   // Inclusive row spans sampled from Natural Earth land at 1.5°.
   land.forEach((row,i) => {
@@ -63,7 +76,7 @@ function draw() {
   const sat = props.orbit?.sat
   if (sat && props.station) {
     for (const future of [false, true]) {
-      ctx.strokeStyle = '#ff924d'
+      ctx.strokeStyle = props.accent ?? '#ffbf78'
       ctx.lineWidth = 2
       ctx.setLineDash(future ? [6,6] : [])
       ctx.beginPath()
@@ -89,7 +102,7 @@ function draw() {
     dot(x,y,size)
   }
 
-  if (props.station) marker(props.station, '#ff883c', 7)
+  if (props.station) marker(props.station, props.accent ?? '#ffbf78', 7)
 }
 onMounted(() => {
   if (window.IntersectionObserver && canvas.value) {
@@ -105,7 +118,7 @@ onMounted(() => {
     resize.observe(canvas.value)
   }
 })
-watch(() => [props.now, props.orbit, props.place], draw, { flush: 'post' })
+watch(() => [props.now, props.orbit, props.place, props.accent], draw, { flush: 'post' })
 onUnmounted(() => {
   resize?.disconnect()
   observer?.disconnect()

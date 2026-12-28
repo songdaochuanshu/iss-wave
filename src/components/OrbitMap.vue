@@ -10,6 +10,7 @@ const props = defineProps<{
   place: Point
   now: number
   code: string
+  accent: string
 }>()
 const viewport = ref<HTMLDivElement>()
 const camera = ref({ x: 0, y: 0, z: 1 })
@@ -86,10 +87,10 @@ function wheel(e: WheelEvent) {
     <div class="viewport" ref="viewport" role="img" :aria-label="station ? '目标纬度 ' + station.lat.toFixed(1) + ' 经度 ' + station.lon.toFixed(1) : '观测地'"
       @pointerdown="down" @pointermove="move" @pointerup="touches.delete($event.pointerId)"
       @pointercancel="touches.delete($event.pointerId)" @lostpointercapture="touches.delete($event.pointerId)" @wheel.prevent="wheel">
-      <WorldLayer :orbit :station :place :now :style="transform"/>
+      <WorldLayer :accent :orbit :station :place :now :style="transform"/>
     </div>
     <header>
-      <small>● 观测地　<span class="accent">● {{ code }}　┄ 未来轨迹</span></small>
+      <small>● 观测地　<span class="legend">● {{ code }}　┄ 未来轨迹</span></small>
       <div class="tools">
         <button aria-label="缩小" @click="zoom(1/1.4)">−</button>
         <button @click="reset">复位</button>
@@ -100,6 +101,7 @@ function wheel(e: WheelEvent) {
 </template>
 
 <style scoped>
+.legend { color:var(--target) }
 .viewport { overflow:hidden; position:relative; aspect-ratio:2; touch-action:none; cursor:grab; margin-top:14px; background:#06101d }
 .viewport:active { cursor:grabbing }
 .tools button { min-width:36px; font-size:14px }
