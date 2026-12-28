@@ -40,11 +40,15 @@ async function fetchOrbit(id: number, url: string, source: string) {
   finally { clearTimeout(timer) }
 }
 
+export function expired(epoch: number, now: number) {
+  return Math.abs(now-epoch) > 48*3600000
+}
+
 export async function refresh({ id, group }: Target) {
   const primary = await fetchOrbit(id,
     `https://celestrak.org/NORAD/elements/gp.php?CATNR=${id}&FORMAT=TLE`, 'CelesTrak',
   )
-  if (primary && Date.now()-primary.epoch < 7*86400000) return primary
+  if (primary && !expired(primary.epoch, Date.now())) return primary
   const mirror = await fetchOrbit(id,
     `https://raw.githubusercontent.com/astrion-tech/celestrak-mirror/main/tle/${group}.tle`, 'CelesTrak 镜像',
   )

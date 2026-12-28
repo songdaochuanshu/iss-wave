@@ -92,6 +92,8 @@ export function nextPass(sat: SatRec, observer: Point, now: number, limit = now 
   return { start, end, rise: at(start), peak, light: brightness(sat, observer, best, peak.range) }
 }
 
+export const minElevation = 10
+
 // Prefer a higher pass within the same horizon. Retain a grazing pass only
 // when it is the sole viewing option (common with HST at northern latitudes).
 export function preferredPass(sat: SatRec, observer: Point, now: number) {
@@ -100,7 +102,7 @@ export function preferredPass(sat: SatRec, observer: Point, now: number) {
   for (let from = now; from < limit;) {
     const pass = nextPass(sat, observer, from, limit)
     if (!pass) break
-    if (pass.peak.el >= 10) return pass
+    if (pass.peak.el >= minElevation) return pass
     first ??= pass
     from = pass.end + 1000
   }

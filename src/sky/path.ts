@@ -1,6 +1,6 @@
 import { look } from '../lib/orbit'
 import type { Forecast } from '../composables/useOrbit'
-import type { Place } from '../lib/places'
+import { direction, type Place } from '../lib/places'
 
 export const wrap = (angle: number) => ((angle%360)+540)%360-180
 
@@ -18,6 +18,7 @@ export function samplePath(item: Forecast, place: Place) {
   } catch { return null }
   const span = points[160].az-points[0].az
   return {
+    labels: [direction(points[0].az,'升起'), direction(points[160].az,'落下')],
     points, center: points[0].az+span/2, field: Math.min(285, Math.max(48,Math.abs(span)*1.42)),
     peak: Math.max(1,pass.peak.el), code: item.body.code,
   }

@@ -9,6 +9,7 @@ const message = ref('')
 let request = 0
 
 function choose(city: Place) {
+  cancel()
   place.value = city
   message.value = ''
   dialog.value?.close()
@@ -21,15 +22,19 @@ function locate() {
   const id = ++request
   message.value = ''
   waiting.value = true
-  function fail() {
+  function fail(error?: GeolocationPositionError) {
     if (request !== id) return
     waiting.value = false
-    message.value = '定位未开启或超时，请在下方选择城市。'
+    message.value = error?.code === 1
+      ? '定位权限已拒绝，仍使用' + place.value.name + '。请在下方手动选择城市。'
+      : '暂时无法定位，仍使用' + place.value.name + '。请在下方手动选择城市。'
   }
   try {
     if (!navigator.geolocation) return fail()
     navigator.geolocation.getCurrentPosition(({ coords }) => {
-      if (request === id) choose({ name: '我的位置', lat: coords.latitude, lon: coords.longitude })
+      if (!dialog.value?.open || request !== id) return
+      if (!Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude)) return fail()
+      choose({ name: '我的位置', lat: coords.latitude, lon: coords.longitude })
     }, fail, { timeout: 10000, maximumAge: 120000 })
   } catch { fail() }
 }
@@ -46,6 +51,7 @@ function locate() {
     <p>坐标只在此设备上计算，不会上传。时间按设备时区显示。</p>
     <button class="primary" :disabled="waiting" @click="locate">{{ waiting ? '正在定位…' : '使用当前位置' }}</button>
     <p role="status">{{ message }}</p>
+    <h3>手动选择城市</h3>
     <div class="cities">
       <button v-for="city in cities" :key="city.name" :aria-pressed="place.name === city.name" @click="choose(city)">{{ city.name }}</button>
     </div>

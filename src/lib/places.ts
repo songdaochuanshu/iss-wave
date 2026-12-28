@@ -16,13 +16,16 @@ const coordinates: [string, number, number][] = [
 ]
 export const cities: Place[] = coordinates.map(([name, lat, lon]) => ({ name, lat, lon }))
 
-export function direction(angle: number) {
+export function direction(angle: number, event = '') {
   const names = ['北','东北','东','东南','南','西南','西','西北']
-  return names[Math.round(angle / 45) % 8] + ' ' + (Math.round(angle) % 360) + '°'
+  const bearing = (Math.round(angle) % 360 + 360) % 360
+  return names[Math.round(bearing / 45) % 8] + event + ' ' + bearing + '°'
 }
 
+const dateFormat = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+})
+
 export function timestamp(time: number) {
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
-  }).format(time)
+  return dateFormat.format(time)
 }
