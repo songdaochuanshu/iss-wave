@@ -56,10 +56,9 @@ function brightness(sat: SatRec, observer: Point, time: number, range: number) {
   return mag.toFixed(1) + ' 等' + (daylight ? ' · 昼' : '')
 }
 
-export function nextPass(sat: SatRec, observer: Point, now: number): Pass | null {
+export function nextPass(sat: SatRec, observer: Point, now: number, limit = now + 48*3600000): Pass | null {
   const at = (time: number) => look(sat, observer, time)
   const step = 20000
-  const limit = now + 48*3600000
   let t = now
   // Include a pass already underway, even if the page opens after culmination.
   while (t > now - 1800000 && at(t).el >= 0) t -= step
@@ -91,4 +90,26 @@ export function nextPass(sat: SatRec, observer: Point, now: number): Pass | null
     if (sample.el > peak.el) { best = i; peak = sample }
   }
   return { start, end, rise: at(start), peak, light: brightness(sat, observer, best, peak.range) }
+}
+
+// Prefer a higher pass within the same horizon. Retain a grazing pass only
+// when it is the sole viewing option (common with HST at northern latitudes).
+export function preferredPass(sat: SatRec, observer: Point, now: number) {
+  const limit = now + 48*3600000
+  let first: Pass | null = null
+  for (let from = now; from < limit;) {
+    const pass = nextPass(sat, observer, from, limit)
+    if (!pass) break
+    if (pass.peak.el >= 10) return pass
+    first ??= pass
+    from = pass.end + 1000
+  }
+  return first
+}
+
+export function remaining(pass: Pass | null, now: number) {
+  if (!pass) return '--:--:--'
+  const seconds = Math.max(0, Math.ceil(((now >= pass.start ? pass.end : pass.start)-now)/1000))
+  return [Math.floor(seconds/3600), Math.floor(seconds/60)%60, seconds%60]
+    .map(n => String(n).padStart(2, '0')).join(':')
 }

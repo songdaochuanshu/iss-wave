@@ -1,16 +1,15 @@
 import { propagate, twoline2satrec } from 'satellite.js'
 
-const snapshot = `1 25544U 98067A   26360.66968306  .00005637  00000+0  10664-3 0  9991
-2 25544  51.6322  67.3895 0006566 170.3643 189.7473 15.50007816601599`
+import type { Target } from './targets'
 
-function parse(text: string) {
+function parse(text: string, id: number) {
   const lines = text.trim().split(/\r?\n/)
-  const index = lines.findIndex(line => line.startsWith('1 25544U'))
+  const index = lines.findIndex(line => line.startsWith(`1 ${id}U`))
   const a = lines[index], b = lines[index + 1]
-  if (!a || !b?.startsWith('2 25544 ') || [a,b].some(line => {
+  if (!a || !b?.startsWith(`2 ${id} `) || [a,b].some(line => {
     const sum = [...line.slice(0,68)].reduce((n,c) => n + (c === '-' ? 1 : Number(c) || 0), 0)
     return line.length < 69 || String(sum % 10) !== line[68]
-  })) throw new Error('Invalid ISS TLE')
+  })) throw new Error('Invalid TLE')
   const sat = twoline2satrec(a,b)
   const epoch = Math.round((sat.jdsatepoch - 2440587.5) * 86400000)
   const p = propagate(sat, new Date())?.position
@@ -20,13 +19,13 @@ function parse(text: string) {
   return { sat, epoch }
 }
 
-export function fallback() {
-  try { return { ...parse(snapshot), source: '内置备用星历' } }
+export function fallback(target: Target) {
+  try { return { ...parse(target.snapshot, target.id), source: '内置备用星历' } }
   catch { return null }
 }
 export type Orbit = NonNullable<ReturnType<typeof fallback>>
 
-async function fetchOrbit(url: string, source: string) {
+async function fetchOrbit(id: number, url: string, source: string) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 7000)
   try {
@@ -34,20 +33,20 @@ async function fetchOrbit(url: string, source: string) {
       signal: controller.signal, credentials: 'omit',
     })
     if (!response.ok) return null
-    const data = parse(await response.text())
+    const data = parse(await response.text(), id)
     if (data.epoch > Date.now() + 86400000) return null
     return { ...data, source }
   } catch { return null }
   finally { clearTimeout(timer) }
 }
 
-export async function refresh() {
-  const primary = await fetchOrbit(
-    'https://celestrak.org/NORAD/elements/gp.php?CATNR=25544&FORMAT=TLE', 'CelesTrak',
+export async function refresh({ id, group }: Target) {
+  const primary = await fetchOrbit(id,
+    `https://celestrak.org/NORAD/elements/gp.php?CATNR=${id}&FORMAT=TLE`, 'CelesTrak',
   )
   if (primary && Date.now()-primary.epoch < 7*86400000) return primary
-  const mirror = await fetchOrbit(
-    'https://raw.githubusercontent.com/TukhaTukha/iss-tle/main/iss.txt', 'CelesTrak 镜像',
+  const mirror = await fetchOrbit(id,
+    `https://raw.githubusercontent.com/astrion-tech/celestrak-mirror/main/tle/${group}.tle`, 'CelesTrak 镜像',
   )
   if (primary && (!mirror || primary.epoch > mirror.epoch)) return primary
   return mirror

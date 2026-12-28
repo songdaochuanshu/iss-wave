@@ -3,7 +3,8 @@ import { computed, onUnmounted, ref } from 'vue'
 import type { Look } from '../lib/orbit'
 import { direction } from '../lib/places'
 
-const props = defineProps<{ target: Look; active: boolean }>()
+const props = defineProps<{ target: Look | null; active: boolean }>()
+const heading = defineModel<number>('heading')
 const pose = ref<{ heading: number; tilt: number }>()
 const status = ref('')
 const listening = ref(false)
@@ -17,6 +18,7 @@ function stop() {
   window.removeEventListener('deviceorientationabsolute', read)
   window.removeEventListener('deviceorientation', read)
   clearTimeout(timeout)
+  heading.value = undefined
   pose.value = undefined
   listening.value = false
   absolute = false
@@ -45,6 +47,7 @@ function read(event: Event) {
     heading: heading + (flipped ? 180 : 0),
     tilt: flipped ? Math.sign(e.beta)*(180-Math.abs(e.beta)) : e.beta,
   }
+  heading.value = pose.value.heading
   status.value = '竖屏握持，屏幕朝上，手机顶端对准天空。'
 }
 async function enable() {
@@ -64,7 +67,7 @@ async function enable() {
 }
 onUnmounted(stop)
 const correction = computed(() => {
-  if (!pose.value) return null
+  if (!pose.value || !props.target) return null
   const x = ((props.target.az - pose.value.heading + 900) % 360) - 180
   const y = props.target.el - pose.value.tilt
   return { angle: Math.atan2(x,y)*180/Math.PI, aligned: Math.hypot(x,y) < 6 }
@@ -74,14 +77,14 @@ const correction = computed(() => {
 <template>
   <section class="guide">
     <header>
-      <h2>{{ active ? '实时抬头指引' : '准备迎接空间站' }}</h2>
+      <strong v-if="target">{{ active ? '朝向' : '升起' }} {{ direction(target.az) }} · 仰角 {{ Math.max(0, Math.round(target.el)) }}°</strong>
+      <strong v-else>拖动天幕查看方位</strong>
       <button class="accent" @click="listening ? (stop(), status = '') : enable()">{{ listening ? '关闭罗盘' : '开启罗盘 ↗' }}</button>
     </header>
-    <strong>{{ active ? '朝向' : '升起方向' }} {{ direction(target.az) }} · 仰角 {{ Math.max(0, Math.round(target.el)) }}°</strong>
     <div v-if="correction" class="pointer">
       <span v-if="correction.aligned">◎ 已对准</span>
       <svg v-else :style="{ transform: 'rotate(' + correction.angle + 'deg)' }" viewBox="0 0 40 40"><path d="M20 36V5M6 19 20 5l14 14"/></svg>
     </div>
-    <p>{{ status || '可按文字观测，或开启罗盘跟随箭头调整方向。' }}</p>
+    <p v-if="status" role="status">{{ status }}</p>
   </section>
 </template>

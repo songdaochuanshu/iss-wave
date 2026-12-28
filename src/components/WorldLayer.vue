@@ -1,0 +1,92 @@
+<script setup lang="ts">
+import { onMounted, onUnmounted, ref, watch } from 'vue'
+import land from '../lib/land.json'
+import type { Point } from '../lib/places'
+import type { Orbit } from '../lib/ephemeris'
+import { ground } from '../lib/orbit'
+
+const props = defineProps<{
+  orbit?: Orbit | null
+  station?: (Point & { height: number }) | null
+  place: Point
+  now?: number
+}>()
+const canvas = ref<HTMLCanvasElement>()
+let resize: ResizeObserver | undefined
+
+function draw() {
+  const el = canvas.value
+  const ctx = el?.getContext('2d')
+  if (!el || !ctx || !el.clientWidth) return
+  const scale = el.clientWidth * Math.min(3, devicePixelRatio) / 720
+  el.width = Math.round(720*scale)
+  el.height = Math.round(360*scale)
+  ctx.scale(scale,scale)
+  function dot(x: number, y: number, r: number) {
+    ctx!.beginPath()
+    ctx!.arc(x, y, r, 0, Math.PI*2)
+    ctx!.fill()
+  }
+  // Inclusive row spans sampled from Natural Earth land at 1.5°.
+  ctx.fillStyle = '#405977'
+  land.forEach((row, i) => {
+    for (let j=0; j<row.length; j+=2) {
+      for (let x=row[j]; x<=row[j+1]; x++) dot(x*3, 12+i*3, 1.04)
+    }
+  })
+  const project = (p: Point) => [360 + p.lon*2, 180 - p.lat*2]
+  const sat = props.orbit?.sat
+  if (sat && props.station) {
+    for (const future of [false, true]) {
+      ctx.strokeStyle = '#ff924d'
+      ctx.lineWidth = 2
+      ctx.setLineDash(future ? [6,6] : [])
+      ctx.beginPath()
+      let last = Infinity
+      for (let i=0; i<=94; i++) {
+        try {
+          const [x,y] = project(ground(sat, (props.now ?? 0) + (future ? i : -i)*30000))
+          if (Math.abs(x-last)>360) ctx.moveTo(x,y)
+          else ctx.lineTo(x,y)
+          last=x
+        } catch { break }
+      }
+      ctx.stroke()
+    }
+  }
+  function marker(p: Point, color: string, size: number) {
+    const [x,y] = project(p)
+    ctx!.fillStyle = color + '38'
+    dot(x,y,size*2.5)
+    ctx!.fillStyle = '#07111e'
+    dot(x,y,size+2)
+    ctx!.fillStyle = color
+    dot(x,y,size)
+  }
+
+  if (props.station) marker(props.station, '#ff883c', 7)
+}
+onMounted(() => {
+  draw()
+  if (window.ResizeObserver && canvas.value) {
+    resize = new ResizeObserver(draw)
+    resize.observe(canvas.value)
+  }
+})
+watch(() => [props.now, props.orbit, props.place], draw, { flush: 'post' })
+onUnmounted(() => resize?.disconnect())
+</script>
+
+<template>
+  <div class="plane">
+    <canvas ref="canvas" aria-hidden="true"/>
+    <i :style="{ left: (place.lon+180)/3.6+'%', top: (90-place.lat)/1.8+'%' }"/>
+  </div>
+</template>
+<style scoped>
+.plane,canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+i { position:absolute; width:7px; height:7px; margin:-3.5px; border-radius:50%; background:#fff9e5; box-shadow:0 0 10px #fff4c0; transform:scale(var(--marker,1)) }
+i::before,i::after { content:''; position:absolute; inset:-5px; border:1px solid #fff5ce; border-radius:50%; animation:pulse 2s infinite ease-out }
+i::after { animation-delay:-1s }
+@keyframes pulse { from { opacity:1; transform:scale(.5) } to { opacity:0; transform:scale(2) } }
+</style>
