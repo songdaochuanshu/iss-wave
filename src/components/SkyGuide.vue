@@ -30,21 +30,21 @@ function unavailable() {
 function read(event: Event) {
   const e = event as Orientation
   if (e.beta == null || !Number.isFinite(e.beta)) return
-  let heading: number
+  let rawHeading: number
   if (e.webkitCompassHeading != null && (e.webkitCompassAccuracy ?? 0) >= 0) {
-    heading = e.webkitCompassHeading
+    rawHeading = e.webkitCompassHeading
   } else if ((e.absolute || e.type === 'deviceorientationabsolute') && e.alpha != null) {
-    heading = 360 - e.alpha
+    rawHeading = 360 - e.alpha
     absolute = true
   } else return
   if (absolute && e.type === 'deviceorientation' && !e.absolute) return
-  if (!Number.isFinite(heading)) return
+  if (!Number.isFinite(rawHeading)) return
   clearTimeout(timeout)
   timeout = window.setTimeout(unavailable, 5000)
   // The phone's top edge is the sight line in portrait orientation.
   const flipped = Math.abs(e.beta) > 90
   pose.value = {
-    heading: heading + (flipped ? 180 : 0),
+    heading: rawHeading + (flipped ? 180 : 0),
     tilt: flipped ? Math.sign(e.beta)*(180-Math.abs(e.beta)) : e.beta,
   }
   heading.value = pose.value.heading
