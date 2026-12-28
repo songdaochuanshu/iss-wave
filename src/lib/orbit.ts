@@ -94,6 +94,10 @@ export function nextPass(sat: SatRec, observer: Point, now: number, limit = now 
 
 export const minElevation = 10
 
+export function lowElevation(el: number) {
+  return `${Math.round(el)}°`
+}
+
 // Prefer a higher pass within the same horizon. Retain a grazing pass only
 // when it is the sole viewing option (common with HST at northern latitudes).
 export function preferredPass(sat: SatRec, observer: Point, now: number) {
