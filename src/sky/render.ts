@@ -52,13 +52,50 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number,
   segment(0,1,'#fff3d4be',1.3)
   ctx.setLineDash([])
   segment(0,progress,'#ff9855',1.6)
-  for (const t of [0,1]) {
-    const {x,y} = at(t)
+  // Both endpoints and the tape use the same azimuth projection. Never
+  // infer rise/set from left/right: a pass can run either way across north.
+  const endpoints = [at(0),at(1)]
+  const close = Math.abs(endpoints[0].x-endpoints[1].x) < 112
+  endpoints.forEach(({x,y},i) => {
+    if (x<0 || x>w) return
+    const labelX = Math.max(52,Math.min(w-52,x))
+    const labelY = y+20+(close ? i*17 : 0)
+    ctx.save()
+    ctx.beginPath()
+    ctx.moveTo(x,y+3)
+    ctx.lineTo(x,labelY-13)
+    ctx.moveTo(x,labelY+5)
+    ctx.lineTo(x,h-51)
+    ctx.strokeStyle = '#fff2d973'
+    ctx.setLineDash([2,4])
+    ctx.lineWidth = 1
+    ctx.stroke()
+    ctx.fillStyle = '#ffb47c'
+    ctx.fillRect(x-1,h-55,2,15)
     ctx.beginPath()
     ctx.arc(x,y,3,0,Math.PI*2)
     ctx.fillStyle = '#fff6dc'
     ctx.fill()
-    ctx.fillText(t ? '落下' : '升起', x, y+20)
+    ctx.font = '600 12px system-ui'
+    ctx.lineWidth = 3
+    ctx.strokeStyle = '#071422bb'
+    ctx.strokeText(path.labels[i],labelX,labelY)
+    ctx.fillText(path.labels[i],labelX,labelY)
+    ctx.restore()
+  })
+  // Indicate the direction of travel independently of the moving marker.
+  const tip = at(.72), tail = at(.69)
+  if (Math.abs(tip.x-tail.x) < w/2) {
+    ctx.save()
+    ctx.translate(tip.x,tip.y)
+    ctx.rotate(Math.atan2(tip.y-tail.y,tip.x-tail.x))
+    ctx.beginPath()
+    ctx.moveTo(-6,-4)
+    ctx.lineTo(0,0)
+    ctx.lineTo(-6,4)
+    ctx.strokeStyle = '#ffbd85'
+    ctx.stroke()
+    ctx.restore()
   }
   const {x,y} = at(progress)
   for (let i=1; i<=32 && i/320<progress; i++) {

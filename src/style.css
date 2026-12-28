@@ -88,12 +88,19 @@ h1 img { width: 2em }
 .timer b { font-size:.62em; font-weight:400; margin:-.15em .12em 0; color:var(--orange) }
 .time { color:#d3dfec; font-size:14px; letter-spacing:.06em; font-variant-numeric:tabular-nums }
 .time i { display:inline-block; height:10px; width:1px; background:#acbdd894; margin:0 8px }
-main { width:min(90%,700px); margin:auto; padding-bottom:48px }
+main { padding-bottom:48px }
+main > :not(.hero) { width:min(90%,700px); margin-inline:auto }
+.empty h2 { margin:14px auto 10px; font-size:clamp(19px,5.5vw,30px) }
+.empty p { font-size:14px }
+.view { animation:reveal .55s both }
 .observation { max-width:490px; margin:auto }
 .progress { display:flex; align-items:center; gap:12px; margin-top:12px; color:#abbdd0; font-size:13px; font-variant-numeric:tabular-nums }
 .progress div { flex:1; border-radius:2px; height:3px; background:#c7deff38 }
 .progress i { display:block; height:100%; background:var(--orange); transform-origin:left; transition:transform 1s linear }
-.data { text-align:center; color:#91a3b9; font-size:12px; margin:4px 0 18px }
+.data { display:flex; justify-content:center; align-items:baseline; gap:8px; margin:6px 0 16px; font-size:13px }
+.data > strong { white-space:nowrap; font-weight:600; color:var(--ink) }
+.data .epoch { max-width:max-content }
+.feedback { min-height:1.65em }
 .warning, .accent { color: #ffa664 }
 .actions { text-align: center; margin: 22px auto 32px; max-width: 450px }
 .primary {
@@ -113,10 +120,11 @@ main { width:min(90%,700px); margin:auto; padding-bottom:48px }
   gap: 11px;
   box-shadow: inset 0 1px #ffc897, 0 6px 36px -10px #ff712c46;
 }
+.wave:disabled { background:#f1a779 }
 .wave svg { width: 29px; height: 29px }
-.wave:disabled svg { animation: wave .32s ease-in-out infinite alternate; transform-origin: bottom center }
+.wave[aria-busy=true] svg { animation: wave .32s ease-in-out infinite alternate; transform-origin: bottom center }
 @keyframes wave { from { transform: rotate(-12deg) } to { transform: rotate(20deg) } }
-@media (prefers-reduced-motion: reduce) { .wave:disabled svg { animation: none } }
+@media (prefers-reduced-motion: reduce) { .wave[aria-busy=true] svg { animation: none } }
 .total { margin: 13px auto 4px; letter-spacing: .06em }
 .total strong { color: var(--ink); font-size: 17px; margin: 0 3px; font-variant-numeric: tabular-nums }
 section, footer, article { border-top: 1px solid var(--line); padding: 24px 0 }
@@ -146,7 +154,6 @@ dialog p { margin: 8px 0 16px }
   .nav { width: 94%; gap: 8px; font-size: 13px }
   .diary svg { display: none }
   .cities { grid-template-columns: repeat(3,1fr) }
-  .stats dd { font-size: 14px }
 }
 .nav,nav,.observation,.actions { animation:reveal .65s both }
 nav {
@@ -168,23 +175,23 @@ nav button[aria-pressed=true]::after { transform:scaleX(1) }
 header small,.schedule small { color:var(--muted); font-size:12px }
 .schedule header { margin-bottom:14px }
 .schedule button {
-  width:100%; display:flex; justify-content:flex-start; text-align:left; gap:14px;
-  border-top:1px solid var(--line); min-height:80px;
+  width:100%; display:grid; grid-template-columns:auto 1fr auto auto; align-items:center;
+  text-align:left; gap:5px clamp(8px,2vw,20px); border-top:1px solid var(--line); padding:14px 0;
 }
 .schedule button[aria-pressed=true] { color:var(--orange) }
 .schedule button:hover { background:#10213766 }
 .schedule small { display:block; margin-top:3px }
-.schedule .elevation { margin-left:auto; width:26%; text-align:center }
-.schedule .until { width:86px; text-align:right; font-variant-numeric:tabular-nums }
-.schedule .until:last-child:nth-child(3) { margin-left:auto }
-.schedule p { font-size:12px; margin-top:10px }
+.schedule .elevation { text-align:center }
+.schedule .until { min-width:82px; text-align:right; font-variant-numeric:tabular-nums }
+.schedule .low { grid-column:3/-1; text-align:right; color:var(--muted) }
+.schedule .low small { color:var(--orange) }
+.schedule .epoch { grid-column:2/-1; font-size:12px }
+.schedule p { font-size:12px; margin:10px 0 }
+.schedule [role=status] { color:var(--ink); font-size:14px }
 .roll-enter-active,.roll-leave-active { transition:transform .48s cubic-bezier(.22,.72,.2,1),opacity .42s }
 .roll-enter-from { transform:translateY(100%); opacity:0 }
 .roll-leave-to { transform:translateY(-100%); opacity:0 }
-.switch-enter-active,.switch-leave-active,.order-move { transition:transform .45s ease,opacity .38s }
-.switch-leave-active { transition-duration:.2s }
-.switch-enter-from { transform:translateY(12px) scale(.97); opacity:0 }
-.switch-leave-to { transform:translateY(-10px); opacity:0 }
+.order-move { transition:transform .45s ease }
 .fade-enter-active,.fade-leave-active { transition:opacity .28s }
 .fade-enter-from,.fade-leave-to { opacity:0 }
 @keyframes reveal { from { transform:translateY(12px); opacity:0 } }
@@ -193,10 +200,9 @@ header small,.schedule small { color:var(--muted); font-size:12px }
   nav { gap:14px }
   nav button { font-size:13px; gap:3px }
   button .craft { width:26px }
-  .schedule button { gap:5px; font-size:14px }
+  .schedule button { gap:4px; font-size:14px }
   .schedule small { font-size:11px }
-  .schedule .elevation { width:28% }
-  .schedule .until { width:76px }
+  .schedule .until { min-width:74px }
 }
 @media (min-width:700px) {
   .nav { padding-top:22px; font-size:16px }
@@ -205,7 +211,33 @@ header small,.schedule small { color:var(--muted); font-size:12px }
   .eyebrow,.time { font-size:16px }
   .countdown { min-height:235px }
   .actions { margin-bottom:48px }
-  .schedule button { gap:20px; font-size:17px }
+  .schedule button { column-gap:20px; font-size:17px }
+}
+@media (min-width:1024px) {
+  main {
+    width:min(96%,1580px); margin-inline:auto;
+    display:grid; grid-template-columns:minmax(0,1.55fr) minmax(384px,1fr);
+    column-gap:clamp(28px,4vw,76px); row-gap:20px;
+    grid-template-areas:"sky controls" "sky passes" "world guide";
+  }
+  main > :not(.hero) { width:100%; margin:0 }
+  .hero { grid-area:sky; display:flex; flex-direction:column; min-width:0 }
+  .view { display:flex; flex-direction:column; flex:1 }
+  .view .dome { flex:1; min-height:320px }
+  .controls { grid-area:controls; align-self:center; padding-top:24px }
+  .observation,.actions { max-width:none }
+  .actions { margin:22px auto 0 }
+  .schedule { grid-area:passes; padding-bottom:0 }
+  .world { grid-area:world }
+  footer { grid-area:guide }
+  .nav { padding-top:26px }
+  .timer { font-size:clamp(88px,8.5vw,132px) }
+  .countdown { min-height:clamp(230px,19vw,296px) }
+  .schedule .epoch { font-size:13px }
+  .schedule button { column-gap:clamp(12px,1.25vw,24px) }
+  .data { font-size:14px }
+  .data .epoch { font-size:14px }
+  footer small { text-align:left }
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important }

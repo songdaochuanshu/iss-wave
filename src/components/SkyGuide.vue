@@ -9,12 +9,14 @@ const pose = ref<{ heading: number; tilt: number }>()
 const status = ref('')
 const listening = ref(false)
 let timeout: number
+let attempt = 0
 let absolute = false
 type Orientation = DeviceOrientationEvent & {
   webkitCompassHeading?: number
   webkitCompassAccuracy?: number
 }
 function stop() {
+  attempt++
   window.removeEventListener('deviceorientationabsolute', read)
   window.removeEventListener('deviceorientation', read)
   clearTimeout(timeout)
@@ -25,7 +27,7 @@ function stop() {
 }
 function unavailable() {
   stop()
-  status.value = '无法读取罗盘，请按上方文字找方向。'
+  status.value = '无法读取罗盘'
 }
 function read(event: Event) {
   const e = event as Orientation
@@ -38,7 +40,7 @@ function read(event: Event) {
     absolute = true
   } else return
   if (absolute && e.type === 'deviceorientation' && !e.absolute) return
-  if (!Number.isFinite(rawHeading)) return
+  if (!Number.isFinite(rawHeading) || rawHeading < 0 || rawHeading > 360) return
   clearTimeout(timeout)
   timeout = window.setTimeout(unavailable, 5000)
   // The phone's top edge is the sight line in portrait orientation.
@@ -55,15 +57,17 @@ async function enable() {
     requestPermission?: (absolute?: boolean) => Promise<string>
   }
   if (!Sensor) return unavailable()
+  const id = ++attempt
   listening.value = true
   status.value = '正在读取罗盘…'
   try {
-    if (Sensor.requestPermission && await Sensor.requestPermission(true) !== 'granted') return unavailable()
-    if (!listening.value) return
+    const permission = Sensor.requestPermission ? await Sensor.requestPermission(true) : 'granted'
+    if (id !== attempt) return
+    if (permission !== 'granted') return unavailable()
     window.addEventListener('deviceorientationabsolute', read)
     window.addEventListener('deviceorientation', read)
     timeout = window.setTimeout(unavailable, 5000)
-  } catch { unavailable() }
+  } catch { if (id === attempt) unavailable() }
 }
 onUnmounted(stop)
 const correction = computed(() => {
@@ -85,6 +89,8 @@ const correction = computed(() => {
       <span v-if="correction.aligned">◎ 已对准</span>
       <svg v-else :style="{ transform: 'rotate(' + correction.angle + 'deg)' }" viewBox="0 0 40 40"><path d="M20 36V5M6 19 20 5l14 14"/></svg>
     </div>
-    <p v-if="status" role="status">{{ status }}</p>
+    <p v-if="status" role="status">
+      {{ status }}<template v-if="!listening">{{ target ? '，请按上方文字方位和仰角观测。' : '，可左右拖动天幕查看方位。' }}</template>
+    </p>
   </section>
 </template>

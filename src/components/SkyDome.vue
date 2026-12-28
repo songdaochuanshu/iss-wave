@@ -49,7 +49,12 @@ function schedule() {
   if (!frame && visible) frame = requestAnimationFrame(render)
 }
 watch([bearing, reduced, () => props.now],schedule)
-watch(path, () => { offset.value = 0; start = performance.now(); schedule() })
+watch([() => props.item.body.id, () => props.item.pass, () => props.place], () => {
+  drag = undefined
+  offset.value = 0
+  start = performance.now()
+  schedule()
+})
 watch(() => props.heading === undefined, () => { offset.value = 0 })
 onMounted(() => {
   if (!canvas.value) return
@@ -72,7 +77,7 @@ onUnmounted(() => {
 
 <template>
   <div class="dome">
-    <canvas ref="canvas" role="slider" aria-label="拖动查看方位" tabindex="0"
+    <canvas ref="canvas" role="slider" :aria-label="path ? path.labels.join('，') + '，拖动查看方位' : '拖动查看方位'" tabindex="0"
       :aria-valuenow="Math.round(bearing)%360" aria-valuemin="0" aria-valuemax="359"
       @keydown.left.prevent="offset-=5" @keydown.right.prevent="offset+=5"
       @pointerdown="begin" @pointermove="move" @lostpointercapture="drag=undefined"/>

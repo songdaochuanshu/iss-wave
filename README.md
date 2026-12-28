@@ -20,8 +20,8 @@ npm run dev
 
 ## 夜空穹顶 / Sky dome
 
-- 每个目标优先选取未来 48 小时内最高仰角至少 10° 的下一趟，若没有则显示并标注最近的低仰角过境。列表按选出的升起时间排序。点顶部目标或列表切换。日记将旧记录归入 ISS，三个目标共享原有 D1 总数。
-- For each target the list prefers passes reaching 10° within 48 hours, falling back to a labeled low pass. Rows are sorted by the selected rise times. Choose a target from the top bar or list. Legacy diary entries belong to the ISS. All three share the existing D1 total.
+- 每个目标推荐未来 48 小时内最高仰角至少 10° 的下一趟，按升起时间排序。没有符合条件的过境时显示空状态，低仰角信息列在推荐之后，仅供参考。点顶部目标或列表切换。日记支持按目标筛选，保留已有名称，缺少目标的旧记录归入 ISS，三个目标共享原有 D1 总数。
+- The list recommends passes reaching 10° within 48 hours, ordered by rise time. If none qualify, the dome shows an empty state. Low passes are listed separately for reference. Choose a target from the top bar or list. The diary can be filtered by target. Only entries missing a target default to the ISS. All three share the existing D1 total.
 - 天幕按 SGP4 采样的方位、仰角绘制，视场和高度随过境缩放。过境前每 18 秒预演一次，过境时改为真实时间。背景星空与山景是装饰。左右拖动天幕或开启罗盘改变朝向。地图支持拖动、双指和滚轮缩放。系统开启减少动态效果时，预演静止，实时位置仍按秒更新。
 - The dome scales the field and height to sampled azimuth and elevation. An 18-second rehearsal becomes a real-time track during a pass. Stars and mountains are decorative. Drag or use the compass to turn. Pan and pinch or scroll to zoom the map. Reduced motion freezes rehearsals and keeps one-second live updates.
 
@@ -46,9 +46,9 @@ GET reads the total. An empty POST adds one wave. Both return a JSON total. One 
 
 ## 隐私与降级 / Privacy and fallback
 
-坐标和传感器读数仅用于本机计算。日记在 localStorage 中保存观测地名称、过境时间、最高仰角及挥手次数。过境期间挥手自动记下该次过境，也可手动记录。其他时间挥手只增加次数。存储禁用时仅保留在页面内存。接口失败时显示本机计数，不自动补传，以免重复。网络服务可见正常 HTTP 连接信息，包括 IP。
+坐标和传感器读数仅用于本机计算。日记在 localStorage 中保存目标编号及名称、观测地名称、过境时间、最高仰角及挥手次数。过境期间挥手自动记下该次过境，也可手动记录。其他时间挥手只增加次数。存储禁用时仅保留在页面内存。前端两次挥手间隔至少 3 秒。接口失败时显示本机计数，不自动补传，以免重复。网络服务可见正常 HTTP 连接信息，包括 IP。
 
-Coordinates and sensor readings stay on the device. Local storage keeps the place label, pass time, peak elevation and wave counts. Wave during a pass or explicitly log it to create a diary entry. Other waves only affect totals. If storage is blocked, the diary is in memory only. API failures fall back to the device count with no automatic replay. Network providers receive ordinary HTTP metadata including IP addresses.
+Coordinates and sensor readings stay on the device. Local storage keeps the target ID and name, place label, pass time, peak elevation and wave counts. Wave during a pass or explicitly log it to create a diary entry. Other waves only affect totals. If storage is blocked, the diary is in memory only. The client waits at least three seconds between waves. API failures fall back to the device count with no automatic replay. Network providers receive ordinary HTTP metadata including IP addresses.
 
 ## 数据与精度 / Sources and accuracy
 
@@ -59,8 +59,8 @@ Coordinates and sensor readings stay on the device. Local storage keeps the plac
 | 哈勃 HST | [20580](https://celestrak.org/NORAD/elements/gp.php?CATNR=20580&FORMAT=TLE) | science.tle | 2026-12-26 |
 
 - [公开镜像 / Mirror](https://github.com/astrion-tech/celestrak-mirror/tree/main/tle) · [satellite.js](https://github.com/shashwatak/satellite-js)
-- 首屏使用镜像快照，启动及每 4 小时按编号独立请求 CelesTrak。主源异常或过旧时查询镜像，失败保留可用星历。界面显示所选目标的来源与 UTC 历元，超过 7 天警告。变轨会使预报提前失准。仅为 ISS 显示估计亮度。
-- Bundled mirror snapshots are used immediately. Each catalog number refreshes from CelesTrak on load and every four hours. Failed or stale responses trigger a mirror lookup. The last usable elements are retained. The selected source and UTC epoch are shown with a seven-day warning. Maneuvers may invalidate predictions sooner. Only ISS brightness is displayed.
+- 首屏使用镜像快照，启动及每 4 小时按编号独立请求 CelesTrak。主源异常或过旧时查询镜像，失败保留可用星历。每个目标分别显示来源与 UTC 历元，超过 2 天标记过期。变轨会使预报提前失准。仅为 ISS 显示估计亮度。
+- Bundled mirror snapshots are used immediately. Each catalog number refreshes from CelesTrak on load and every four hours. Failed or stale responses trigger a mirror lookup. The last usable elements are retained. Each target shows its own source and UTC epoch with an expiry warning after 48 hours. Maneuvers may invalidate predictions sooner. Only ISS brightness is displayed.
 - SGP4 推算未来 48 小时地平线以上的过境，每 20 秒采样并细化升落和峰值，可能漏掉极短的擦边过境。地图每秒更新。亮度取最高点，使用距离、朗伯相位和圆柱地影近似，忽略姿态、云层、地形与大气消光。罗盘可能有磁偏角和校准误差。过境不保证肉眼可见。
 - SGP4 searches 48 hours above the geometric horizon in 20-second steps, refining rise, set and culmination. Brief grazing passes can be missed. The map updates every second. Peak brightness estimates use range, Lambertian phase and cylindrical Earth shadow, omitting attitude, weather, terrain and extinction. Compass calibration and declination affect pointing. A pass does not guarantee visibility.
 - [Natural Earth](https://www.naturalearthdata.com/) 公共领域陆地数据，经 [world-atlas](https://github.com/topojson/world-atlas) 的 land-110m 按 1.5° 采样为 Canvas 点阵。Public-domain Natural Earth land sampled at 1.5° intervals via world-atlas for the Canvas dot map.

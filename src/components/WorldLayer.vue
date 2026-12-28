@@ -13,27 +13,52 @@ const props = defineProps<{
 }>()
 const canvas = ref<HTMLCanvasElement>()
 let resize: ResizeObserver | undefined
+let observer: IntersectionObserver | undefined
+let visible = true
+const terrain = document.createElement('canvas')
+terrain.width = 0
+
+function drawTerrain(width: number, height: number, scale: number) {
+  if (terrain.width === width && terrain.height === height) return
+  terrain.width = width
+  terrain.height = height
+  const ctx = terrain.getContext('2d')
+  if (!ctx) return
+  ctx.scale(scale, scale)
+  ctx.fillStyle = '#405977'
+  ctx.beginPath()
+  // Inclusive row spans sampled from Natural Earth land at 1.5°.
+  land.forEach((row,i) => {
+    for (let j=0; j<row.length; j+=2) {
+      for (let x=row[j]; x<=row[j+1]; x++) {
+        ctx.moveTo(x*3+1.04, 12+i*3)
+        ctx.arc(x*3,12+i*3,1.04,0,Math.PI*2)
+      }
+    }
+  })
+  ctx.fill()
+}
 
 function draw() {
   const el = canvas.value
   const ctx = el?.getContext('2d')
-  if (!el || !ctx || !el.clientWidth) return
+  if (!visible || !el || !ctx || !el.clientWidth) return
   const scale = el.clientWidth * Math.min(3, devicePixelRatio) / 720
-  el.width = Math.round(720*scale)
-  el.height = Math.round(360*scale)
+  const width = Math.round(720*scale), height = Math.round(360*scale)
+  if (width !== el.width || height !== el.height) {
+    el.width = width
+    el.height = height
+  }
+  drawTerrain(width,height,scale)
+  ctx.setTransform(1,0,0,1,0,0)
+  ctx.clearRect(0,0,width,height)
+  ctx.drawImage(terrain,0,0)
   ctx.scale(scale,scale)
   function dot(x: number, y: number, r: number) {
     ctx!.beginPath()
     ctx!.arc(x, y, r, 0, Math.PI*2)
     ctx!.fill()
   }
-  // Inclusive row spans sampled from Natural Earth land at 1.5°.
-  ctx.fillStyle = '#405977'
-  land.forEach((row, i) => {
-    for (let j=0; j<row.length; j+=2) {
-      for (let x=row[j]; x<=row[j+1]; x++) dot(x*3, 12+i*3, 1.04)
-    }
-  })
   const project = (p: Point) => [360 + p.lon*2, 180 - p.lat*2]
   const sat = props.orbit?.sat
   if (sat && props.station) {
@@ -67,14 +92,24 @@ function draw() {
   if (props.station) marker(props.station, '#ff883c', 7)
 }
 onMounted(() => {
-  draw()
+  if (window.IntersectionObserver && canvas.value) {
+    visible = false
+    observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      if (visible) draw()
+    })
+    observer.observe(canvas.value)
+  } else draw()
   if (window.ResizeObserver && canvas.value) {
     resize = new ResizeObserver(draw)
     resize.observe(canvas.value)
   }
 })
 watch(() => [props.now, props.orbit, props.place], draw, { flush: 'post' })
-onUnmounted(() => resize?.disconnect())
+onUnmounted(() => {
+  resize?.disconnect()
+  observer?.disconnect()
+})
 </script>
 
 <template>
