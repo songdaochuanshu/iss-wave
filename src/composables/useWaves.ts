@@ -1,21 +1,24 @@
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import type { Pass } from '../lib/orbit'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { displayPeak, type Pass } from '../lib/orbit'
 import type { Target } from '../lib/targets'
 import { findEntry, isDiary, type Diary } from '../lib/diary'
 
 const key = 'iss-wave.diary.v1'
 
-async function request(method: 'GET' | 'POST') {
+type Reply = { total: number; limited: boolean } | { error: string }
+
+async function request(method: 'GET' | 'POST'): Promise<Reply> {
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 5000)
   try {
     const response = await fetch('/api/wave', { method, signal: controller.signal, cache: 'no-store' })
-    if (response.status !== 200 && response.status !== 429) return null
+    if (response.status !== 200 && response.status !== 429) return { error: '全网计数暂不可用' }
     const { total } = await response.json()
-    if (!Number.isSafeInteger(total) || total < 0) return null
+    if (!Number.isSafeInteger(total) || total < 0) return { error: '全网计数返回异常' }
     return { total: total as number, limited: response.status === 429 }
-  } catch { return null }
-  finally { clearTimeout(timeout) }
+  } catch {
+    return { error: controller.signal.aborted ? '请求超时，全网计数未确认' : '未能确认全网计数' }
+  } finally { clearTimeout(timeout) }
 }
 
 export function useWaves() {
@@ -44,24 +47,36 @@ export function useWaves() {
     }
     diary.value.entries.unshift({
       targetId: target.id, target: target.name, time: pass.start, place,
-      peak: Math.round(pass.peak.el), waves: waved ? 1 : 0,
+      peak: displayPeak(pass.peak.el), waves: waved ? 1 : 0,
     })
   }
 
   const global = ref<number | null>(null)
-  const feedback = ref('')
+  const resultMessage = ref('')
+  const offline = ref(false)
+  const feedback = computed(() => resultMessage.value ||
+    (offline.value ? '全网计数暂不可用，当前显示本机次数' : ''))
   const busy = ref(false)
-  const cooling = ref(false)
-  let cooldown: number
+  const cooldown = ref(0)
+  let timer: number, dismiss: number
+  function coolDown() {
+    clearTimeout(timer)
+    const until = performance.now() + 3000
+    function update() {
+      const left = until - performance.now()
+      cooldown.value = Math.max(0, Math.ceil(left/1000))
+      if (left > 0) timer = window.setTimeout(update, Math.ceil(left - (cooldown.value-1)*1000))
+    }
+    update()
+  }
   let version = 0
   async function poll() {
-    if (busy.value || cooling.value || document.hidden) return
+    if (busy.value || cooldown.value || document.hidden) return
     const id = ++version
     const data = await request('GET')
     if (id !== version) return
-    global.value = data?.total ?? null
-    if (!data) feedback.value = '全网计数暂不可用，当前显示本机次数'
-    else if (!cooling.value) feedback.value = ''
+    global.value = 'total' in data ? data.total : null
+    offline.value = 'error' in data
   }
   let interval: number
   onMounted(() => {
@@ -70,24 +85,34 @@ export function useWaves() {
   })
   onUnmounted(() => {
     clearInterval(interval)
-    clearTimeout(cooldown)
+    version++
+    clearTimeout(timer)
+    clearTimeout(dismiss)
   })
 
   async function wave(pass: Pass | null, place: string, target: Target) {
     // Match the server window across all targets, including slow responses.
-    if (busy.value || cooling.value) return
-    version++
+    if (busy.value || cooldown.value) return
+    const id = ++version
     busy.value = true
-    cooling.value = true
-    cooldown = window.setTimeout(() => { cooling.value = false }, 3000)
-    feedback.value = '正在提交挥手…'
+    clearTimeout(dismiss)
+    coolDown()
+    resultMessage.value = '正在提交挥手…'
     diary.value.total++
     if (pass) record(pass, place, target, true)
     const result = await request('POST')
-    global.value = result?.total ?? null
-    feedback.value = !result ? '提交失败或超时，全网计数未确认，仅显示本机记录'
-      : result.limited ? '已触发限频，本次只记在本机' : '挥手成功，已计入全网！'
+    if (id !== version) return
+    offline.value = 'error' in result
+    if ('error' in result) {
+      global.value = null
+      resultMessage.value = result.error + '，本机已记录，不会自动补传'
+    } else {
+      global.value = result.total
+      if (result.limited) coolDown()
+      resultMessage.value = result.limited ? '全网限频，本次只记在本机' : '挥手成功，已计入全网！'
+    }
+    dismiss = window.setTimeout(() => { resultMessage.value = '' }, 6500)
     busy.value = false
   }
-  return { diary, persistent, record, global, feedback, busy, cooling, wave }
+  return { diary, persistent, record, global, feedback, busy, cooldown, wave }
 }

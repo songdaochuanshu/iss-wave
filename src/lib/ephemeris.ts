@@ -34,21 +34,27 @@ async function fetchOrbit(id: number, url: string, source: string) {
     })
     if (!response.ok) return null
     const data = parse(await response.text(), id)
-    if (data.epoch > Date.now() + 86400000) return null
+    if (futureEpoch(data.epoch, Date.now())) return null
     return { ...data, source }
   } catch { return null }
   finally { clearTimeout(timer) }
 }
 
-export function expired(epoch: number, now: number) {
-  return Math.abs(now-epoch) > 48*3600000
+export function futureEpoch(epoch: number, now: number) {
+  return epoch > now + 86400000
+}
+
+export function epochWarning(epoch: number, now: number) {
+  if (futureEpoch(epoch, now)) return '星历时间异常'
+  if (now - epoch > 48*3600000) return '星历已过期 · 超过 48 小时'
+  return ''
 }
 
 export async function refresh({ id, group }: Target) {
   const primary = await fetchOrbit(id,
     `https://celestrak.org/NORAD/elements/gp.php?CATNR=${id}&FORMAT=TLE`, 'CelesTrak',
   )
-  if (primary && !expired(primary.epoch, Date.now())) return primary
+  if (primary && !epochWarning(primary.epoch, Date.now())) return primary
   const mirror = await fetchOrbit(id,
     `https://raw.githubusercontent.com/astrion-tech/celestrak-mirror/main/tle/${group}.tle`, 'CelesTrak 镜像',
   )

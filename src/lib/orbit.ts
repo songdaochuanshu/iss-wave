@@ -62,19 +62,22 @@ export function nextPass(sat: SatRec, observer: Point, now: number, limit = now 
   let t = now
   // Include a pass already underway, even if the page opens after culmination.
   while (t > now - 1800000 && at(t).el >= 0) t -= step
-  while (t < limit && at(t).el < 0) t += step
-  if (t >= limit) return null
+  // A rise in the final partial step still belongs to this search window.
+  while (at(t).el < 0) {
+    if (t >= limit) return null
+    t = Math.min(t + step, limit)
+  }
 
-  function crossing(low: number, up: boolean) {
-    let high = low + step
-    while (high - low > 500) {
-      const mid = (high + low) / 2
+  function crossing(high: number, up: boolean) {
+    let low = high - step
+    while (high - low > 1) {
+      const mid = Math.floor((high + low) / 2)
       if ((at(mid).el >= 0) === up) high = mid
       else low = mid
     }
     return high
   }
-  const start = crossing(t-step, true)
+  const start = crossing(t, true)
   let best = t
   let peak = at(t)
   while (t < start + 1800000) {
@@ -83,34 +86,39 @@ export function nextPass(sat: SatRec, observer: Point, now: number, limit = now 
     if (sample.el < 0) break
     if (sample.el > peak.el) { peak = sample; best = t }
   }
-  const end = crossing(t-step, false)
-  const center = best
-  for (let i = center-step; i <= center+step; i += 1000) {
-    const sample = at(i)
-    if (sample.el > peak.el) { best = i; peak = sample }
+  const end = crossing(t, false)
+  // Refine the peak before applying the recommendation threshold.
+  let left = Math.max(start, best-step), right = Math.min(end, best+step)
+  while (right-left > 50) {
+    const third = Math.floor((right-left)/3)
+    if (at(left+third).el < at(right-third).el) left += third
+    else right -= third
   }
+  const middle = Math.round((left+right)/2)
+  const refined = at(middle)
+  if (refined.el > peak.el) { best = middle; peak = refined }
   return { start, end, rise: at(start), peak, light: brightness(sat, observer, best, peak.range) }
 }
 
 export const minElevation = 10
 
-export function lowElevation(el: number) {
-  return `${Math.round(el)}°`
+export function displayPeak(el: number) {
+  // Never round a grazing pass up to the recommendation threshold.
+  return el < minElevation ? Math.floor(el*10)/10 : Math.round(el)
 }
 
-// Prefer a higher pass within the same horizon. Retain a grazing pass only
-// when it is the sole viewing option (common with HST at northern latitudes).
+// Keep the first grazing pass for the diary even if a better pass follows.
 export function preferredPass(sat: SatRec, observer: Point, now: number) {
   const limit = now + 48*3600000
-  let first: Pass | null = null
+  let low: Pass | null = null
   for (let from = now; from < limit;) {
     const pass = nextPass(sat, observer, from, limit)
     if (!pass) break
-    if (pass.peak.el >= minElevation) return pass
-    first ??= pass
+    if (pass.peak.el >= minElevation) return { pass, low }
+    low ??= pass
     from = pass.end + 1000
   }
-  return first
+  return { pass: null, low }
 }
 
 export function remaining(pass: Pass | null, now: number) {

@@ -1,6 +1,6 @@
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
-import { fallback, refresh, type Orbit } from '../lib/ephemeris'
-import { ground, look, minElevation, preferredPass, type Pass } from '../lib/orbit'
+import { fallback, futureEpoch, refresh, type Orbit } from '../lib/ephemeris'
+import { ground, look, preferredPass, type Pass } from '../lib/orbit'
 import { cities, type Place } from '../lib/places'
 import { targets, type Target } from '../lib/targets'
 
@@ -19,14 +19,14 @@ export function useOrbit() {
   const chosen = ref<number>()
   function predict(body: Target, orbit: Orbit | null): Forecast {
     let pass: Pass | null = null
+    let low: Pass | null = null
     let failed = !orbit
     try {
-      if (orbit) pass = preferredPass(orbit.sat, place.value, now.value)
+      if (orbit) ({ pass, low } = preferredPass(orbit.sat, place.value, now.value))
     } catch { failed = true }
-    const low = pass && pass.peak.el < minElevation ? pass : null
     return {
-      body, orbit, pass: low ? null : pass, low, failed,
-      nextSearch: low || !pass ? Math.min(pass?.end ?? Infinity, now.value+3600000) : pass.end,
+      body, orbit, pass, low, failed,
+      nextSearch: Math.min(low?.end ?? Infinity, pass?.end ?? now.value+3600000),
     }
   }
   const forecasts = shallowRef(targets.map(body => predict(body, fallback(body))))
@@ -54,7 +54,7 @@ export function useOrbit() {
       forecasts.value = forecasts.value.map(item => {
         if (body.id !== item.body.id) return item
         const previous = item.orbit
-        if (previous && previous.epoch <= Date.now()+86400000 && fresh.epoch < previous.epoch) return item
+        if (previous && !futureEpoch(previous.epoch, Date.now()) && fresh.epoch < previous.epoch) return item
         if (previous?.epoch === fresh.epoch) return { ...item, orbit: { ...previous, source: fresh.source } }
         return predict(body, fresh)
       })
@@ -76,10 +76,10 @@ export function useOrbit() {
 
   // A grazing pass can still be logged, without featuring it in the dome.
   const observing = computed(() => {
-    const event = pass.value ?? selected.value.low
+    const event = selected.value.low ?? pass.value
     return event && now.value >= event.start && now.value < event.end ? event : null
   })
-  const active = computed(() => !!pass.value && !!observing.value)
+  const active = computed(() => !!pass.value && observing.value === pass.value)
   const target = computed(() => {
     const { orbit, pass } = selected.value
     if (!pass || !orbit) return null

@@ -23,7 +23,8 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number,
   ctx.lineTo(w/2,h-53)
   ctx.fill()
   if (!path) return
-  const { points,peak } = path
+  const { points, peak, accent } = path
+  const seam = w*180/field
   const base = h-38-Math.round(h*.35)
   const height = (base-42)*(.7+.3*peak/90)
   function at(t: number) {
@@ -35,12 +36,15 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number,
       y: base-(a.el+(b.el-a.el)*f)/peak*height,
     }
   }
-  function segment(start: number,end: number,stroke: string,width: number) {
+  function segment(end: number,stroke: string,width: number) {
     ctx.beginPath()
     let prev = Infinity
-    for (let i=0; i<=160; i++) {
-      const {x,y} = at(start+(end-start)*i/160)
-      if (Math.abs(prev-x)>w/2) ctx.moveTo(x,y)
+    // Split only across the projection seam. Near zenith a real segment
+    // can traverse more than half the viewport in a single sample.
+    const steps = points.length-1
+    for (let i=0; i<=Math.ceil(end*steps); i++) {
+      const {x,y} = at(Math.min(end,i/steps))
+      if (Math.abs(prev-x)>seam) ctx.moveTo(x,y)
       else ctx.lineTo(x,y)
       prev=x
     }
@@ -49,16 +53,20 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number,
     ctx.stroke()
   }
   ctx.setLineDash([4,5])
-  segment(0,1,'#fff3d4be',1.3)
+  segment(1,'#fff3d4be',1.3)
   ctx.setLineDash([])
-  segment(0,progress,'#ff9855',1.6)
+  const opacity = live ? 1 : Math.min(1, progress*30, (1-progress)*30)
+  ctx.globalAlpha = opacity
+  segment(progress,accent,1.9)
+  ctx.globalAlpha = 1
   // Both endpoints and the tape use the same azimuth projection. Never
   // infer rise/set from left/right: a pass can run either way across north.
   const endpoints = [at(0),at(1)]
-  const close = Math.abs(endpoints[0].x-endpoints[1].x) < 112
+  const labelXs = endpoints.map(({x}) => Math.max(52,Math.min(w-52,x)))
+  const close = Math.abs(labelXs[0]-labelXs[1]) < 112
   endpoints.forEach(({x,y},i) => {
     if (x<0 || x>w) return
-    const labelX = Math.max(52,Math.min(w-52,x))
+    const labelX = labelXs[i]
     const labelY = y+20+(close ? i*17 : 0)
     ctx.save()
     ctx.beginPath()
@@ -70,7 +78,7 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number,
     ctx.setLineDash([2,4])
     ctx.lineWidth = 1
     ctx.stroke()
-    ctx.fillStyle = '#ffb47c'
+    ctx.fillStyle = accent
     ctx.fillRect(x-1,h-55,2,15)
     ctx.beginPath()
     ctx.arc(x,y,3,0,Math.PI*2)
@@ -85,7 +93,7 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number,
   })
   // Indicate the direction of travel independently of the moving marker.
   const tip = at(.72), tail = at(.69)
-  if (Math.abs(tip.x-tail.x) < w/2) {
+  if (Math.abs(tip.x-tail.x) < seam) {
     ctx.save()
     ctx.translate(tip.x,tip.y)
     ctx.rotate(Math.atan2(tip.y-tail.y,tip.x-tail.x))
@@ -93,28 +101,32 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number,
     ctx.moveTo(-6,-4)
     ctx.lineTo(0,0)
     ctx.lineTo(-6,4)
-    ctx.strokeStyle = '#ffbd85'
+    ctx.strokeStyle = accent
     ctx.stroke()
     ctx.restore()
   }
+  ctx.save()
   const {x,y} = at(progress)
   for (let i=1; i<=32 && i/320<progress; i++) {
     const dot = at(progress-i/320)
-    ctx.fillStyle = 'rgba(255,180,100,'+(.6*(1-i/33))+')'
+    ctx.globalAlpha = opacity*.6*(1-i/33)
+    ctx.fillStyle = accent
     ctx.beginPath()
     ctx.arc(dot.x,dot.y,3-i/13,0,Math.PI*2)
     ctx.fill()
   }
+  ctx.globalAlpha = opacity
   if (x<0 || x>w) {
-    ctx.fillStyle='#ffb878'
+    ctx.fillStyle = accent
     ctx.fillText(x<0 ? '◀ '+path.code : path.code+' ▶', x<0 ? 32 : w-32, base/2)
+    ctx.restore()
     return
   }
   const glow = ctx.createRadialGradient(x,y,0,x,y,32)
   glow.addColorStop(0,'#fffbe8')
-  glow.addColorStop(.14,'#ffb45c')
-  glow.addColorStop(.36,'#ff782c78')
-  glow.addColorStop(1,'#ff873100')
+  glow.addColorStop(.14,accent)
+  glow.addColorStop(.36,accent+'78')
+  glow.addColorStop(1,accent+'00')
   ctx.fillStyle = glow
   ctx.fillRect(x-32,y-32,64,64)
   ctx.beginPath()
@@ -131,5 +143,5 @@ export function drawSky(ctx: CanvasRenderingContext2D, w: number, h: number,
   ctx.shadowColor = '#001025'
   ctx.shadowBlur = 5
   ctx.fillText(path.code+(live ? ' · 实时' : ' · 预演'), Math.max(40,Math.min(w-40,x)), y-21)
-  ctx.shadowBlur=0
+  ctx.restore()
 }

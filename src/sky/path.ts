@@ -9,18 +9,20 @@ export function samplePath(item: Forecast, place: Place) {
   const { pass, orbit } = item
   if (!pass || !orbit) return null
   const points: { az: number; el: number }[] = []
+  const steps = pass.peak.el > 80 ? 480 : 160
   try {
-    for (let i=0; i<=160; i++) {
-      const { az, el } = look(orbit.sat, place, pass.start + (pass.end-pass.start)*i/160)
+    for (let i=0; i<=steps; i++) {
+      const { az, el } = look(orbit.sat, place, pass.start + (pass.end-pass.start)*i/steps)
       const prev = points[i-1]?.az ?? az
       points.push({ az: prev+wrap(az-prev), el: Math.max(0,el) })
     }
   } catch { return null }
-  const span = points[160].az-points[0].az
+  const bearings = points.map(p => p.az)
+  const min = Math.min(...bearings), max = Math.max(...bearings)
   return {
-    labels: [direction(points[0].az,'升起'), direction(points[160].az,'落下')],
-    points, center: points[0].az+span/2, field: Math.min(285, Math.max(48,Math.abs(span)*1.42)),
-    peak: Math.max(1,pass.peak.el), code: item.body.code,
+    labels: [direction(points[0].az,'升起'), direction(points[steps].az,'落下')],
+    points, center: (min+max)/2, field: Math.min(285, Math.max(48,(max-min)*1.42)),
+    peak: Math.max(1,pass.peak.el), code: item.body.code, accent: item.body.accent,
   }
 }
 export type Path = NonNullable<ReturnType<typeof samplePath>>
