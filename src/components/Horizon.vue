@@ -1,55 +1,84 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { landscape, randomSequence } from '../sky/landscape'
+import { useMotion } from '../composables/useMotion'
 
 const sky = ref<HTMLCanvasElement>()
+const stars = ref<SVGSVGElement>()
+const reduced = useMotion()
 let resize: ResizeObserver | undefined
 const random = randomSequence(20580)
-const stars = Array.from({length: 58}, () => ({
-  left: random()*100+'%', top: random()*76+'%', animationDelay: -random()*6+'s',
-  animationDuration: 2+random()*4+'s', width: .9+random()*1.8+'px',
+const field = Array.from({length:160}, () => ({
+  x:random()*100+'%', y:random()*100+'%', r:.4+random()**4*1.6, opacity:.35+random()*.65,
 }))
+
 function paint() {
   const el = sky.value
   const ctx = el?.getContext('2d')
   if (!el || !ctx || !el.clientWidth) return
-  const scale = Math.min(2, devicePixelRatio)
-  el.width = el.clientWidth*scale
-  el.height = el.clientHeight*scale
+  const w = el.clientWidth, h = el.clientHeight
+  const scale = Math.min(2,devicePixelRatio,Math.sqrt(2200000/(w*h)))
+  el.width = Math.round(w*scale)
+  el.height = Math.round(h*scale)
   ctx.scale(scale,scale)
-  landscape(ctx,el.clientWidth,el.clientHeight)
+  landscape(ctx,w,h)
 }
+
+// Only the foreground stars move. Periodic displacement keeps north seamless.
+let lastBearing = 0
+function pan(bearing: number) {
+  lastBearing = bearing
+  if (!stars.value) return
+  const angle = bearing*Math.PI/180
+  stars.value.style.transform = reduced.value ? '' :
+    'translate3d('+(-24*Math.sin(angle))+'px,'+(8*Math.cos(angle))+'px,0)'
+}
+watch(reduced, () => pan(lastBearing))
+defineExpose({ pan })
 onMounted(() => {
-  paint()
   if (window.ResizeObserver && sky.value) {
     resize = new ResizeObserver(paint)
     resize.observe(sky.value)
+  } else {
+    paint()
+    window.addEventListener('resize',paint)
   }
 })
-onUnmounted(() => resize?.disconnect())
+onUnmounted(() => {
+  resize?.disconnect()
+  window.removeEventListener('resize',paint)
+})
 </script>
 
 <template>
   <div class="scene" aria-hidden="true">
     <canvas ref="sky"/>
-    <svg class="constellation" viewBox="0 0 200 100" fill="none">
-      <path d="m8 16 35 4 22 17 30 9 53-12 30 32-56 16-27-36" stroke="#bed7f4" stroke-width=".7" opacity=".52"/>
-      <g fill="#f4f9ff">
+    <svg ref="stars" class="stars">
+      <circle v-for="(star,i) in field" :key="i" :cx="star.x" :cy="star.y" :r="star.r" :opacity="star.opacity"/>
+      <svg x="30%" y="22%" width="16%" height="24%" viewBox="0 0 200 100">
+        <path d="m8 16 35 4 22 17 30 9 53-12 30 32-56 16-27-36"/>
         <circle cx="8" cy="16" r="1.8"/><circle cx="43" cy="20" r="1.1"/><circle cx="65" cy="37" r="1.6"/>
         <circle cx="95" cy="46" r="1.5"/><circle cx="148" cy="34" r="2"/><circle cx="178" cy="66" r="1.4"/><circle cx="122" cy="82" r="1.7"/>
-      </g>
+      </svg>
+      <svg x="78%" y="18%" width="16%" height="24%" viewBox="0 0 180 90">
+        <path d="M6 60 62 23 87 56 125 42 166 81"/>
+        <circle cx="6" cy="60" r="2"/><circle cx="62" cy="23" r="2.2"/><circle cx="87" cy="56" r="1.6"/>
+        <circle cx="125" cy="42" r="1.8"/><circle cx="166" cy="81" r="2.5"/>
+      </svg>
     </svg>
-    <i v-for="(star,i) in stars" :key="i" :style="star"/>
   </div>
 </template>
 
 <style scoped>
-.scene,.scene canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
-.scene { z-index:-1; background:linear-gradient(#030915,#163354); animation:arrive 1.4s ease-out }
-.constellation { position:absolute; left:4%; top:43%; width:clamp(89px,18vw,240px); transform:rotate(-22deg); opacity:.7 }
-.scene i { position:absolute; aspect-ratio:1; border-radius:50%; background:#f2fbff; box-shadow:0 0 6px #9bc7ff; animation:blink infinite alternate }
-.scene i:nth-child(9n)::before,.scene i:nth-child(9n)::after { content:''; position:absolute; background:#c1deff80; inset:-4px 35% }
-.scene i:nth-child(9n)::after { transform:rotate(90deg) }
-@keyframes blink { from { opacity:.16; transform:scale(.7) } to { opacity:1; transform:scale(1.1) } }
-@keyframes arrive { from { opacity:0; transform:scale(1.05) } }
+.scene,canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none }
+.scene { z-index:-1 }
+.stars { position:absolute; inset:0 -30px; width:calc(100% + 60px); height:73%; fill:#e2f5ff; transition:transform .36s ease-out }
+.stars path { fill:none; stroke:#d1ebff; stroke-width:.8; opacity:.46 }
+.stars svg { animation:glint 5s ease-in-out infinite alternate }
+.stars svg:last-child { animation-delay:-4s }
+@keyframes glint { from { opacity:.45 } to { opacity:.95 } }
+@media (max-width:939px) {
+  .stars { height:46%; top:30% }
+  .stars svg:first-of-type { transform:translate(-21%,27%) }
+}
 </style>

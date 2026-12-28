@@ -17,8 +17,8 @@ export function landscape(ctx: CanvasRenderingContext2D, w: number, h: number) {
       blend(field[(a+256)&65535], field[(a+257)&65535], x-i), y-j)
   }
   const texture = document.createElement('canvas')
-  const width = texture.width = Math.min(Math.ceil(w),1440)
-  const height = texture.height = Math.ceil(h)
+  const width = texture.width = Math.min(Math.ceil(w),1200)
+  const height = texture.height = Math.min(Math.ceil(h),640)
   const layer = texture.getContext('2d')!
   const image = layer.createImageData(width, height)
   for (let j=0; j<height; j++) {
@@ -28,29 +28,38 @@ export function landscape(ctx: CanvasRenderingContext2D, w: number, h: number) {
       const u = i/83, v = j/83
       const cloud = noise(u,v)*.46 + noise(u*3,v*3)*.27 + noise(u*9,v*9)*.16
         + noise(u*24,v*24)*.08 + random()*.03
-      const band = (y + x*.88 - 1.06 + (cloud-.5)*.32)
-      const galaxy = Math.exp(-band*band*43) * (cloud**2) * (23+random()*40)
-      const sky = y**2.6 * (60 + (cloud-.5)*38)
-      const sun = Math.exp(-((x-.57)**2*8 + (y-.885)**2*176))*(.78+cloud*.4)
-      const grain = random()*5-2.5
+      const band = y + x*.95 - 1.19 + (cloud-.5)*.38
+      const galaxy = Math.exp(-band*band*52) * cloud**2 * (40+random()*75)
+      const sky = y**2.8 * (95 + (cloud-.5)*62)
+      const horizon = Math.exp(-((x-.62)**2*6 + (y-.86)**2*125))*(.78+cloud*.44)
+      const grain = random()*6-3
       const k = (j*width+i)*4
-      image.data[k] = 3+sky*.43+galaxy*.82+sun*159+grain
-      image.data[k+1] = 9+sky+galaxy*1.39+sun*87+grain
-      image.data[k+2] = 20+sky*1.73+galaxy*1.75+sun*42+grain
+      image.data[k] = 4+sky*.26+galaxy*.83+horizon*213+grain
+      image.data[k+1] = 14+sky*1.14+galaxy*1.33+horizon*82+grain
+      image.data[k+2] = 30+sky*1.47+galaxy*1.68+horizon*11+grain
       image.data[k+3] = 255
     }
   }
   layer.putImageData(image,0,0)
   ctx.drawImage(texture,0,0,w,h)
 
-  for (let i=0; i<w*h/105; i++) {
+  for (let i=0; i<Math.min(10500,w*h/92); i++) {
     const x = random()*w
     const clustered = i%2 === 0
-    const y = clustered ? (1.06-x/w*.88+(random()+random()-1)*.27)*h : random()*h
+    const y = clustered ? (1.19-x/w*.95+(random()+random()-1)*.27)*h : random()*h
     const size = clustered ? random()*.86 : .36+random()**5*1.16
     ctx.fillStyle = i%5 ? '#daeaff' : '#ffecbf'
-    ctx.globalAlpha = .16+random()*.74
+    const behindText = w >= 940 ? x < w*.39 : y < h*.49
+    ctx.globalAlpha = (.16+random()*.74) * (behindText ? .45 : 1)
     ctx.fillRect(x,y,size,size)
+    if (!behindText && size > 1.42 && y < h*.7) {
+      ctx.fillRect(x-3,y+.25,7.5,.8)
+      ctx.fillRect(x+.25,y-4,.8,9.5)
+      ctx.globalAlpha *= .16
+      ctx.beginPath()
+      ctx.arc(x+.7,y+.7,4,0,2*Math.PI)
+      ctx.fill()
+    }
   }
   ctx.globalAlpha = 1
 
@@ -70,11 +79,11 @@ export function landscape(ctx: CanvasRenderingContext2D, w: number, h: number) {
     }
     ctx.fill()
   }
-  for (const [index,color] of ['#304b68','#152e49','#0b1c31','#040c17'].entries()) {
+  for (const [index,color] of ['#466078','#253f54','#102b3d','#06111c'].entries()) {
     const edge = (x: number) => {
       const u = x/w
       const ridge = noise(u*9, index*17)*.62 + noise(x/24,index*19)*.25 + noise(x/6,index*12)*.13
-      return h*(.896 + .036*index - .105*ridge - .34*(u-.53)**2)
+      return h*(.89 + .033*index - .113*ridge - .38*(u-.53)**2)
     }
     ctx.fillStyle = color
     ctx.beginPath()
@@ -91,24 +100,31 @@ export function landscape(ctx: CanvasRenderingContext2D, w: number, h: number) {
     }
     if (index === 3) {
       // An observing station on the ridge, silhouetted against the last light.
-      const x = w*.78, y = edge(x)-7
-      const radius = Math.min(16,w*.029)
-      ctx.fillRect(x-radius,y,radius*2,28)
+      const x = w*(w>=940 ? .205 : .83), y = edge(x)-9
+      const radius = Math.min(24,w*.034)
+      ctx.fillRect(x-radius,y,radius*2,48)
       ctx.beginPath()
       ctx.arc(x,y,radius,Math.PI,2*Math.PI)
       ctx.fill()
       ctx.save()
       ctx.translate(x,y)
       ctx.rotate(.77)
-      ctx.fillRect(-radius*1.7,-2,radius,4)
+      ctx.fillRect(-radius*1.72,-3,radius,6)
       ctx.restore()
       ctx.fillStyle = '#ffb267'
       ctx.fillRect(x-radius*.6,y+3,3,2)
       ctx.fillRect(x-radius*.6+5,y+3,3,2)
       ctx.fillStyle = color
+      ctx.fillRect(x-radius*1.16,y-1,radius*2.32,2)
+      ctx.fillRect(x-radius*2.4,y+6,radius*2,21)
+      ctx.fillRect(x-radius*2,y-radius,1,radius+6)
+      ctx.fillStyle = '#ff9961'
+      ctx.fillRect(x-radius*2-1,y-radius,2.5,2.5)
+      ctx.fillStyle = color
+      const stationX = x
       for (let x=0; x<w; x+=2) {
         const border = Math.abs(x/w-.5)*2
-        if (Math.abs(x-w*.78) < radius+1) continue
+        if (Math.abs(x-stationX) < radius+1) continue
         pine(x,edge(x)+3, 5+random()*(10+border**6*h*.16))
       }
     }

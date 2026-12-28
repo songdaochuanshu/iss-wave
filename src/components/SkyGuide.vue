@@ -2,6 +2,7 @@
 import { computed, onUnmounted, ref } from 'vue'
 import type { Look } from '../lib/orbit'
 import { direction } from '../lib/places'
+import CompassRose from './CompassRose.vue'
 import { wrap } from '../sky/path'
 
 const props = defineProps<{ target: Look | null; active: boolean }>()
@@ -90,18 +91,41 @@ const correction = computed(() => {
 </script>
 
 <template>
-  <section class="guide">
-    <header>
-      <strong v-if="target">{{ active ? '朝向' : '升起' }} {{ direction(target.az) }} · 仰角 {{ Math.max(0, Math.round(target.el)) }}°</strong>
+  <div class="guide">
+    <CompassRose :azimuth="target?.az" :correction/>
+    <div>
+      <p>{{ correction?.aligned ? '已对准' : active ? '当前方位' : target ? '升起方位' : '天幕方位' }}</p>
+      <strong v-if="target">
+        <span>{{ direction(target.az) }}</span>
+        <span>仰角 {{ Math.max(0, Math.round(target.el)) }}°</span>
+      </strong>
       <strong v-else>拖动天幕查看方位</strong>
-      <button class="accent" :aria-pressed="listening" @click="listening ? (stop(), status = '') : enable()">{{ listening ? '关闭罗盘' : '开启罗盘 ↗' }}</button>
-    </header>
-    <div v-if="correction" class="pointer">
-      <span v-if="correction.aligned">◎ 已对准</span>
-      <svg v-else :style="{ transform: 'rotate(' + correction.angle + 'deg)' }" viewBox="0 0 40 40"><path d="M20 36V5M6 19 20 5l14 14"/></svg>
     </div>
-    <p v-if="status" role="status">
-      {{ status }}<template v-if="!listening">{{ target ? '，请按上方文字方位和仰角观测。' : '，可左右拖动天幕查看方位。' }}</template>
+    <button :aria-pressed="listening" @click="listening ? (stop(), status = '') : enable()">
+      {{ listening ? '关闭罗盘' : '开启罗盘' }}
+    </button>
+    <p v-if="status" class="status" role="status">
+      {{ status }}<template v-if="!listening">{{ target ? '，请按文字方位和仰角观测。' : '，可左右拖动天幕查看方位。' }}</template>
     </p>
-  </section>
+  </div>
 </template>
+
+<style scoped>
+.guide { grid-area:compass; display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:6px clamp(8px,1.35vw,22px) }
+strong { font-size:clamp(13px,3.8vw,18px); font-weight:500; font-variant-numeric:tabular-nums }
+strong span { display:inline-block; white-space:nowrap }
+strong span + span { margin-left:.75em }
+@media (min-width:940px) and (max-width:1180px) {
+  strong { font-size:16px }
+  strong span { display:block }
+  strong span + span { margin:0 }
+}
+@media (max-width:350px) {
+  strong span { display:block }
+  strong span + span { margin:0 }
+}
+p,button { font-size:clamp(12px,3.4vw,14px) }
+button { padding:0 clamp(8px,1.25vw,20px); color:var(--target); border:1px solid var(--target); border-radius:3px }
+button:hover,button[aria-pressed=true] { color:var(--night); background:var(--target) }
+.status { grid-column:1/-1 }
+</style>
