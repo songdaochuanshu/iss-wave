@@ -20,7 +20,7 @@ import { timestamp } from './lib/places'
 import { targets } from './lib/targets'
 
 const { now, pass, observing, active, place, station, selected, chosen, sorted, target } = useOrbit()
-const { global, feedback, busy, cooling, diary, persistent, record, wave } = useWaves()
+const { global, feedback, busy, cooldown, diary, persistent, record, wave } = useWaves()
 const body = computed(() => selected.value.body)
 const orbit = computed(() => selected.value.orbit)
 const recorded = computed(() => observing.value &&
@@ -32,9 +32,9 @@ const signal = ref<InstanceType<typeof WaveSignal>>()
 const reduced = useMotion()
 const view = ref<HTMLElement>()
 let transition: Animation | undefined
-watch(body, () => {
+watch([body, reduced], ([current, reduce], [previous]) => {
   transition?.cancel()
-  if (reduced.value) return
+  if (reduce || current === previous) return
   transition = view.value?.animate?.([
     { opacity: .74, transform: 'translateY(5px)' },
     { opacity: 1, transform: 'translateY(0)' },
@@ -46,14 +46,14 @@ function select(id: number) {
   window.scrollTo({ top:0, behavior:reduced.value ? 'instant' : 'smooth' })
 }
 function send(event: MouseEvent) {
-  if (busy.value || cooling.value) return
+  if (busy.value || cooldown.value) return
   signal.value?.send(event.currentTarget as HTMLElement)
   void wave(observing.value, place.value.name, body.value)
 }
 </script>
 
 <template>
-  <main>
+  <main :style="{ '--target': body.accent }">
     <div class="hero">
       <Horizon/>
       <header class="nav">
@@ -63,7 +63,7 @@ function send(event: MouseEvent) {
       </header>
       <nav aria-label="切换观测目标">
         <button v-for="item in targets" :key="item.id" :aria-pressed="item.id === body.id"
-          :aria-label="item.name" @click="chosen=item.id">
+          :style="{ '--target': item.accent }" :aria-label="item.name" @click="chosen=item.id">
           <CraftIcon :code="item.code"/>{{ item.short }}
         </button>
       </nav>
@@ -88,20 +88,20 @@ function send(event: MouseEvent) {
         </div>
       </div>
       <div class="actions">
-        <button class="primary wave" :disabled="busy || cooling" :aria-busy="busy" @click="send">
+        <button class="primary wave" :disabled="busy || cooldown > 0" :aria-busy="busy" @click="send">
           <svg viewBox="0 0 32 32" aria-hidden="true">
             <g transform="rotate(-24 16 16)"><path d="M8 17V8a2 2 0 0 1 4 0v6-9a2 2 0 0 1 4 0v9-8a2 2 0 0 1 4 0v9-6a2 2 0 0 1 4 0v11c0 11-13 12-17 4l-4-8c-1-3 2-4 4-1l3 4"/></g>
             <path d="M21 2q5 1 7 6M23 6l2 2M3 24q2 4 6 5"/>
           </svg>
-          {{ busy ? '信号发送中…' : cooling ? '请稍候再挥手' : '向' + body.short + '挥手' }}
+          {{ busy ? '信号发送中…' : cooldown ? cooldown + ' 秒后可再挥手' : '向' + body.short + '挥手' }}
         </button>
         <p class="total">{{ global === null ? '本机已挥手' : '全网已挥手' }}
           <strong :key="(global === null ? 'local-' : 'network-') + (global ?? diary.total)">{{ (global ?? diary.total).toLocaleString('zh-CN') }}</strong> 次
         </p>
-        <p class="feedback" role="status">{{ feedback }}</p>
+        <p class="feedback" role="status" aria-atomic="true">{{ feedback }}</p>
         <p v-if="!persistent">本机存储不可用，记录仅本次页面有效</p>
         <button v-if="observing" class="accent" :disabled="!!recorded" @click="record(observing,place.name,body)">
-          {{ recorded ? '已记入过境日记 ✓' : '记下这次过境' }}
+          {{ recorded ? '已记入过境日记 ✓' : active ? '记下这次过境' : '记下当前低空过境' }}
         </button>
       </div>
     </div>

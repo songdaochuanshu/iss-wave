@@ -10,21 +10,21 @@ const props = defineProps<{ item: Forecast; place: Place; heading?: number; now:
 const path = computed(() => samplePath(props.item,props.place))
 const reduced = useMotion()
 const canvas = ref<HTMLCanvasElement>()
-const offset = ref(0)
+const manual = ref<number>()
 const center = computed(() => props.heading ?? path.value?.center ?? 0)
-const bearing = computed(() => ((center.value+offset.value)%360+360)%360)
+const bearing = computed(() => (((manual.value ?? center.value)%360)+360)%360)
 let frame = 0, visible = true, start = performance.now()
 let resize: ResizeObserver | undefined
 let observer: IntersectionObserver | undefined
-let drag: { id: number; x: number; offset: number } | undefined
+let drag: { id: number; x: number; bearing: number } | undefined
 function begin(event: PointerEvent) {
-  if (!event.isPrimary) return
+  if (!event.isPrimary || event.button !== 0) return
   canvas.value?.setPointerCapture(event.pointerId)
-  drag = { id: event.pointerId, x: event.clientX, offset: offset.value }
+  drag = { id: event.pointerId, x: event.clientX, bearing: bearing.value }
 }
 function move(event: PointerEvent) {
   if (!drag || event.pointerId !== drag.id || !canvas.value) return
-  offset.value = drag.offset+(drag.x-event.clientX)*(path.value?.field ?? 240)/canvas.value.clientWidth
+  manual.value = drag.bearing+(drag.x-event.clientX)*(path.value?.field ?? 240)/canvas.value.clientWidth
 }
 function render(time: number) {
   frame = 0
@@ -39,23 +39,24 @@ function render(time: number) {
     ctx.scale(scale,scale)
   }
   const pass = props.item.pass
-  const live = !!pass && Date.now() >= pass.start
-  const fraction = live && pass ? (Date.now()-pass.start)/(pass.end-pass.start)
+  const now = reduced.value ? props.now : Date.now()
+  const live = !!pass && now >= pass.start && now < pass.end
+  const fraction = live && pass ? (now-pass.start)/(pass.end-pass.start)
     : reduced.value ? .42 : ((time-start)/18000+.38)%1
-  drawSky(ctx,w,h,path.value,bearing.value,Math.min(1,fraction),live)
+  drawSky(ctx,w,h,pass && now >= pass.end ? null : path.value,bearing.value,fraction,live)
   if (!reduced.value && path.value) schedule()
 }
 function schedule() {
   if (!frame && visible) frame = requestAnimationFrame(render)
 }
 watch([bearing, reduced, () => props.now],schedule)
-watch([() => props.item.body.id, () => props.item.pass, () => props.place], () => {
+watch([() => props.item.body.id, () => props.item.pass?.start, () => props.place], () => {
   drag = undefined
-  offset.value = 0
+  manual.value = undefined
   start = performance.now()
   schedule()
 })
-watch(() => props.heading === undefined, () => { offset.value = 0 })
+watch(() => props.heading === undefined, () => { drag = undefined; manual.value = undefined })
 onMounted(() => {
   if (!canvas.value) return
   if (window.ResizeObserver) {
@@ -79,9 +80,9 @@ onUnmounted(() => {
   <div class="dome">
     <canvas ref="canvas" role="slider" :aria-label="path ? path.labels.join('，') + '，拖动查看方位' : '拖动查看方位'" tabindex="0"
       :aria-valuenow="Math.round(bearing)%360" aria-valuemin="0" aria-valuemax="359"
-      @keydown.left.prevent="offset-=5" @keydown.right.prevent="offset+=5"
+      @keydown.left.prevent="manual=bearing-5" @keydown.right.prevent="manual=bearing+5"
       @pointerdown="begin" @pointermove="move" @lostpointercapture="drag=undefined"/>
-    <button @click="offset=0">{{ Math.round(bearing)%360 }}° · {{ offset ? '回正' : props.heading != null ? '罗盘' : '左右拖动' }}</button>
+    <button @click="manual=undefined">{{ Math.round(bearing)%360 }}° · {{ manual != null ? '回正' : props.heading != null ? '罗盘' : '左右拖动' }}</button>
   </div>
 </template>
 

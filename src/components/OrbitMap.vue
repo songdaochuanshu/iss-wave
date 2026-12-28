@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { Point } from '../lib/places'
 import type { Orbit } from '../lib/ephemeris'
 import WorldLayer from './WorldLayer.vue'
 
-defineProps<{
+const props = defineProps<{
   orbit: Orbit | null
   station: (Point & { height: number }) | null
   place: Point
@@ -18,6 +18,11 @@ const transform = computed(() => {
   return { transform: 'translate('+x+'px,'+y+'px) scale('+z+')', '--marker': 1/z }
 })
 const touches = new Map<number, {x: number; y: number}>()
+function reset() {
+  touches.clear()
+  camera.value = { x:0, y:0, z:1 }
+}
+watch(() => props.place, reset)
 function focus() {
   const [a,b] = touches.values()
   if (!b) return { ...a, distance: 0 }
@@ -87,7 +92,7 @@ function wheel(e: WheelEvent) {
       <small>● 观测地　<span class="accent">● {{ code }}　┄ 未来轨迹</span></small>
       <div class="tools">
         <button aria-label="缩小" @click="zoom(1/1.4)">−</button>
-        <button @click="camera={ x:0,y:0,z:1 }">复位</button>
+        <button @click="reset">复位</button>
         <button aria-label="放大" @click="zoom(1.4)">＋</button>
       </div>
     </header>

@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { expired, type Orbit } from '../lib/ephemeris'
+import { epochWarning, type Orbit } from '../lib/ephemeris'
 
 const props = defineProps<{ orbit: Orbit | null; now: number }>()
-const stale = computed(() => props.orbit && expired(props.orbit.epoch, props.now))
+const warning = computed(() => props.orbit && epochWarning(props.orbit.epoch, props.now))
 const date = computed(() => props.orbit ? new Date(props.orbit.epoch).toISOString() : '')
 </script>
 
 <template>
-  <span class="epoch" :class="{ stale }">
+  <span class="epoch" :class="{ stale: warning }">
     <template v-if="orbit">
       <span>{{ orbit.source }}</span>
       <time :datetime="date">{{ date.slice(0,16).replace('T',' ') }} UTC</time>
-      <strong v-if="stale">{{ orbit.epoch > now ? '星历时间异常' : '星历已过期 · 超过 2 天' }}</strong>
+      <strong v-if="warning">{{ warning }}</strong>
     </template>
     <strong v-else>星历不可用</strong>
   </span>

@@ -68,11 +68,11 @@ h1 img { width: 2em }
 .eyebrow { font-size: 14px; letter-spacing: .18em; color: #ced9e5 }
 .eyebrow i {
   content: "";
-  background: var(--orange);
+  background: var(--target);
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  box-shadow: 0 0 10px #ff803eaa;
+  box-shadow: 0 0 10px var(--target);
 }
 .timer {
   display:flex;
@@ -85,10 +85,10 @@ h1 img { width: 2em }
 }
 .timer span { position:relative; width:.55em; height:1.1em; overflow:hidden }
 .timer em { position:absolute; inset:0; font-style:normal }
-.timer b { font-size:.62em; font-weight:400; margin:-.15em .12em 0; color:var(--orange) }
+.timer b { font-size:.62em; font-weight:400; margin:-.15em .12em 0; color:var(--target) }
 .time { color:#d3dfec; font-size:14px; letter-spacing:.06em; font-variant-numeric:tabular-nums }
 .time i { display:inline-block; height:10px; width:1px; background:#acbdd894; margin:0 8px }
-main { padding-bottom:48px }
+main { padding-bottom:max(48px,env(safe-area-inset-bottom)) }
 main > :not(.hero) { width:min(90%,700px); margin-inline:auto }
 .empty h2 { margin:14px auto 10px; font-size:clamp(19px,5.5vw,30px) }
 .empty p { font-size:14px }
@@ -96,11 +96,11 @@ main > :not(.hero) { width:min(90%,700px); margin-inline:auto }
 .observation { max-width:490px; margin:auto }
 .progress { display:flex; align-items:center; gap:12px; margin-top:12px; color:#abbdd0; font-size:13px; font-variant-numeric:tabular-nums }
 .progress div { flex:1; border-radius:2px; height:3px; background:#c7deff38 }
-.progress i { display:block; height:100%; background:var(--orange); transform-origin:left; transition:transform 1s linear }
+.progress i { display:block; height:100%; background:var(--target); transform-origin:left; transition:transform 1s linear }
 .data { display:flex; justify-content:center; align-items:baseline; gap:8px; margin:6px 0 16px; font-size:13px }
 .data > strong { white-space:nowrap; font-weight:600; color:var(--ink) }
 .data .epoch { max-width:max-content }
-.feedback { min-height:1.65em }
+.feedback { min-height:1.65em; color:#c0cfdf; text-wrap:balance }
 .warning, .accent { color: #ffa664 }
 .actions { text-align: center; margin: 22px auto 32px; max-width: 450px }
 .primary {
@@ -119,8 +119,10 @@ main > :not(.hero) { width:min(90%,700px); margin-inline:auto }
   letter-spacing: .08em;
   gap: 11px;
   box-shadow: inset 0 1px #ffc897, 0 6px 36px -10px #ff712c46;
+  transition:background .25s,box-shadow .25s;
+  font-variant-numeric:tabular-nums;
 }
-.wave:disabled { background:#f1a779 }
+.wave:disabled { background:#f1a779; box-shadow:none }
 .wave svg { width: 29px; height: 29px }
 .wave[aria-busy=true] svg { animation: wave .32s ease-in-out infinite alternate; transform-origin: bottom center }
 @keyframes wave { from { transform: rotate(-12deg) } to { transform: rotate(20deg) } }
@@ -129,9 +131,11 @@ main > :not(.hero) { width:min(90%,700px); margin-inline:auto }
 .total strong { color: var(--ink); font-size: 17px; margin: 0 3px; font-variant-numeric: tabular-nums }
 section, footer, article { border-top: 1px solid var(--line); padding: 24px 0 }
 .guide { padding:6px 0 0; border:0; text-align:center }
+.guide header { gap:4px 10px; flex-wrap:wrap }
 .guide strong { font-size:clamp(13px,3.7vw,16px); font-weight:500 }
-.pointer { color: var(--orange); margin: 12px auto }
-.pointer svg { height: 64px; width: 64px; stroke-width: 3 }
+.pointer { color:var(--target); margin:8px auto; display:grid; place-items:center; height:68px; width:68px; border:1px dashed var(--line); border-radius:50% }
+.pointer span { font-size:13px; white-space:nowrap }
+.pointer svg { height: 46px; width: 46px; stroke-width: 3 }
 footer p { margin-top: 12px; line-height: 1.9 }
 footer small { display: block; text-align: center; margin-top: 40px; letter-spacing: .16em; color: #889db6 }
 dialog {
@@ -152,6 +156,8 @@ dialog p { margin: 8px 0 16px }
 .cities [aria-pressed=true] { color: var(--orange); outline: 1px solid currentColor }
 @media (max-width: 370px) {
   .nav { width: 94%; gap: 8px; font-size: 13px }
+  h1 { letter-spacing:0; gap:4px }
+  .location svg:last-child { display:none }
   .diary svg { display: none }
   .cities { grid-template-columns: repeat(3,1fr) }
 }
@@ -163,10 +169,10 @@ nav {
 button .craft { width:34px; height:32px; flex:none }
 nav button { position:relative; color:#a4b5cb; padding-bottom:6px; font-size:14px; transition:color .3s }
 nav button[aria-pressed=true] { color:var(--ink) }
-nav button:hover,nav button[aria-pressed=true] .craft,.schedule [aria-pressed=true] .craft { color:var(--orange) }
+nav button:hover,nav button[aria-pressed=true] .craft,.schedule .craft { color:var(--target) }
 nav button::after {
-  content:''; position:absolute; inset:auto 0 0; background:var(--orange); height:2px;
-  transform:scaleX(0); transition:transform .4s; box-shadow:0 0 12px #ff882c82;
+  content:''; position:absolute; inset:auto 0 0; background:var(--target); height:2px;
+  transform:scaleX(0); transition:transform .4s; box-shadow:0 0 10px var(--target);
 }
 nav button[aria-pressed=true]::after { transform:scaleX(1) }
 .observation { animation-delay:.2s }
@@ -178,10 +184,9 @@ header small,.schedule small { color:var(--muted); font-size:12px }
   width:100%; display:grid; grid-template-columns:auto 1fr auto auto; align-items:center;
   text-align:left; gap:5px clamp(8px,2vw,20px); border-top:1px solid var(--line); padding:14px 0;
 }
-.schedule button[aria-pressed=true] { color:var(--orange) }
+.schedule button[aria-pressed=true] { color:var(--target); background:linear-gradient(90deg,transparent,#a2caff0d 50%,transparent) }
 .schedule button:hover { background:#10213766 }
 .schedule small { display:block; margin-top:3px }
-.schedule .elevation { text-align:center }
 .schedule .until { min-width:82px; text-align:right; font-variant-numeric:tabular-nums }
 .schedule .low { grid-column:3/-1; text-align:right; color:var(--muted) }
 .schedule .low small { color:var(--orange) }
@@ -196,6 +201,15 @@ header small,.schedule small { color:var(--muted); font-size:12px }
 .fade-enter-from,.fade-leave-to { opacity:0 }
 @keyframes reveal { from { transform:translateY(12px); opacity:0 } }
 @keyframes jump { 40% { transform:translateY(-5px) scale(1.24); color:var(--orange) } }
+@media (max-width:480px) {
+  .countdown { padding:16px 10px 0 }
+  .countdown .warning { font-size:13px }
+  .eyebrow { letter-spacing:.1em }
+  .data { justify-content:flex-start; margin:4px 0 12px }
+  .actions { margin-top:14px }
+  .wave { min-height:54px; font-size:17px }
+  .schedule button { column-gap:6px }
+}
 @media (max-width:380px) {
   nav { gap:14px }
   nav button { font-size:13px; gap:3px }
@@ -221,21 +235,23 @@ header small,.schedule small { color:var(--muted); font-size:12px }
     grid-template-areas:"sky controls" "sky passes" "world guide";
   }
   main > :not(.hero) { width:100%; margin:0 }
-  .hero { grid-area:sky; display:flex; flex-direction:column; min-width:0 }
+  .hero { grid-area:sky; display:flex; flex-direction:column; min-width:0; border-radius:0 0 24px 24px }
   .view { display:flex; flex-direction:column; flex:1 }
   .view .dome { flex:1; min-height:320px }
   .controls { grid-area:controls; align-self:center; padding-top:24px }
+  .observation { padding:14px 20px; border-left:2px solid var(--target); background:linear-gradient(105deg,#142438,#0a1524); border-radius:0 16px 16px 0 }
+  .progress { margin-top:0 }
+  .data { justify-content:flex-start; margin-bottom:0; font-size:14px }
   .observation,.actions { max-width:none }
-  .actions { margin:22px auto 0 }
-  .schedule { grid-area:passes; padding-bottom:0 }
+  .actions { margin:18px auto 0 }
+  .schedule { grid-area:passes; padding:16px 0 0; align-self:start }
   .world { grid-area:world }
   footer { grid-area:guide }
   .nav { padding-top:26px }
   .timer { font-size:clamp(88px,8.5vw,132px) }
   .countdown { min-height:clamp(230px,19vw,296px) }
   .schedule .epoch { font-size:13px }
-  .schedule button { column-gap:clamp(12px,1.25vw,24px) }
-  .data { font-size:14px }
+  .schedule button { padding:12px 0; column-gap:clamp(12px,1.25vw,24px) }
   .data .epoch { font-size:14px }
   footer small { text-align:left }
 }
