@@ -1,3 +1,5 @@
+<p align="center"><img src="public/icon-512.png" width="120" alt="logo" /></p>
+
 # ISS Wave · 对空间站挥手
 
 [中文](README_ZH.md)
