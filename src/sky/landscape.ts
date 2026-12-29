@@ -19,7 +19,8 @@ export function landscape(ctx: CanvasRenderingContext2D, w: number, h: number) {
   const texture = document.createElement('canvas')
   const width = texture.width = Math.min(Math.ceil(w),1200)
   const height = texture.height = Math.min(Math.ceil(h),640)
-  const layer = texture.getContext('2d')!
+  const layer = texture.getContext('2d')
+  if (!layer || !width || !height) return
   const image = layer.createImageData(width, height)
   for (let j=0; j<height; j++) {
     const y = j/height
@@ -29,7 +30,9 @@ export function landscape(ctx: CanvasRenderingContext2D, w: number, h: number) {
       const cloud = noise(u,v)*.46 + noise(u*3,v*3)*.27 + noise(u*9,v*9)*.16
         + noise(u*24,v*24)*.08 + random()*.03
       const band = y + x*.95 - 1.19 + (cloud-.5)*.38
-      const galaxy = Math.exp(-band*band*52) * cloud**2 * (40+random()*75)
+      // A ragged dust lane through the bright band, using the existing noise.
+      const lane = Math.max(0,1-Math.abs(band+(cloud-.5)*.17)*19)
+      const galaxy = Math.exp(-band*band*52) * cloud**2 * (54+random()*85) * (1-.84*lane**2)
       const sky = y**2.8 * (95 + (cloud-.5)*62)
       const horizon = Math.exp(-((x-.62)**2*6 + (y-.86)**2*125))*(.78+cloud*.44)
       const grain = random()*6-3
@@ -49,7 +52,7 @@ export function landscape(ctx: CanvasRenderingContext2D, w: number, h: number) {
     const y = clustered ? (1.19-x/w*.95+(random()+random()-1)*.27)*h : random()*h
     const size = clustered ? random()*.86 : .36+random()**5*1.16
     ctx.fillStyle = i%5 ? '#daeaff' : '#ffecbf'
-    const behindText = w >= 940 ? x < w*.39 : y < h*.49
+    const behindText = w >= 940 ? x < w*.39 : y < h*.58
     ctx.globalAlpha = (.16+random()*.74) * (behindText ? .45 : 1)
     ctx.fillRect(x,y,size,size)
     if (!behindText && size > 1.42 && y < h*.7) {
@@ -59,6 +62,22 @@ export function landscape(ctx: CanvasRenderingContext2D, w: number, h: number) {
       ctx.beginPath()
       ctx.arc(x+.7,y+.7,4,0,2*Math.PI)
       ctx.fill()
+    }
+  }
+  // Dense, cool knots on either bank of the Milky Way. Keep the terrain seed stable.
+  const scatter = randomSequence(25544)
+  const knots = w >= 940 ? 9 : 4
+  for (let n=0; n<knots; n++) {
+    const x = .5 + (n+scatter())*.46/knots
+    const y = 1.19-x*.95+(n%2 ? .085 : -.085)
+    if (w < 940 && y < .56) continue
+    const radius = Math.min(52,w*.065)*(.55+scatter())
+    for (let i=0; i<95; i++) {
+      const angle = scatter()*Math.PI*2, r = scatter()**.68*radius
+      const size = .35+scatter()**4*1.25
+      ctx.globalAlpha = .26+.65*(1-r/radius)
+      ctx.fillStyle = i%7 ? '#caeaff' : '#ffe1ae'
+      ctx.fillRect(x*w+Math.cos(angle)*r,y*h+Math.sin(angle)*r*.76,size,size)
     }
   }
   ctx.globalAlpha = 1

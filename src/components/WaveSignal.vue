@@ -1,49 +1,66 @@
 <script setup lang="ts">
-import { ref, watch, onUnmounted } from 'vue'
+import { onUnmounted, ref, watch } from 'vue'
 import { useMotion } from '../composables/useMotion'
+import { drawSignal, duration } from '../sky/signal'
 
-const emitter = ref<HTMLElement>()
+const props = defineProps<{ accent: string; destination?: () => DOMRect | undefined }>()
+const canvas = ref<HTMLCanvasElement>()
 const reduced = useMotion()
-const animations: Animation[] = []
+let frame = 0
+
 function stop() {
-  for (const animation of animations) animation.cancel()
-  animations.length = 0
+  cancelAnimationFrame(frame)
+  document.removeEventListener('visibilitychange',stop)
+  window.removeEventListener('resize',stop)
+  if (canvas.value) canvas.value.width = canvas.value.height = 0
 }
 
-function send(button: HTMLElement, destination?: DOMRect) {
+// The gesture is local. Only the response text confirms a count.
+function send(button: HTMLElement) {
   stop()
-  const el = emitter.value
-  if (!el?.animate || reduced.value) return
-  const rect = button.getBoundingClientRect()
-  const x = rect.x + rect.width/2, y = rect.y + rect.height/2
-  el.style.left = x+'px'
-  el.style.top = y+'px'
-  // The ripples acknowledge the gesture. Only the response text confirms a count.
-  const aim = destination && destination.top >= 0 && destination.bottom < y
-  const dx = aim ? destination.left + destination.width/2 - x : 0
-  const dy = aim ? destination.top + destination.height/2 - y : 0
-  for (const [i, ring] of Array.from(el.children).entries()) {
-    animations.push(ring.animate([
-      { transform:'scale(.16)', opacity:0 },
-      { transform:'scale(.55)', opacity:.85, offset:.18 },
-      { transform:'translate('+dx*.65+'px,'+dy*.65+'px) scale(1)', opacity:.48, offset:.72 },
-      { transform:'translate('+dx+'px,'+dy+'px) scale('+(aim ? .32 : 1.4)+')', opacity:0 },
-    ], { duration:1250, delay:200*i, easing:'ease-out' }))
+  const el = canvas.value
+  if (!el || reduced.value || document.hidden) return
+  const ctx = el.getContext('2d')
+  const w = el.clientWidth, h = el.clientHeight
+  if (!ctx || !w || !h) return
+  const scale = Math.min(2,devicePixelRatio,Math.sqrt(1100000/(w*h)))
+  el.width = Math.round(w*scale)
+  el.height = Math.round(h*scale)
+  ctx.scale(scale,scale)
+  let previous: DOMRect | undefined
+  let last = -Infinity
+  const start = performance.now()
+  const tick = (time: number) => {
+    const elapsed = time-start
+    if (elapsed >= duration || document.hidden) return stop()
+    frame = requestAnimationFrame(tick)
+    if (time-last < 32) return
+    if (!previous && elapsed > 1020) return stop()
+    const hand = button.getBoundingClientRect()
+    const from = { x:hand.left+hand.width/2, y:hand.top+hand.height/2 }
+    const mark = props.destination?.()
+    // Do not retarget a wave across a rehearsal reset or a projection seam.
+    const visible = mark && mark.top >= 0 && mark.top < Math.min(h,from.y) && mark.left >= 0 && mark.left <= w
+    const continuous = last === -Infinity || (previous && mark && Math.abs(mark.left-previous.left) < Math.min(200,w*.4))
+    previous = visible && continuous ? mark : undefined
+    last = time
+    ctx.clearRect(0,0,w,h)
+    drawSignal(ctx,elapsed,from,previous,props.accent,w < 700)
   }
+  document.addEventListener('visibilitychange',stop)
+  window.addEventListener('resize',stop)
+  frame = requestAnimationFrame(tick)
 }
 
 watch(reduced,stop)
 onUnmounted(stop)
-defineExpose({ send, stop })
+defineExpose({ send })
 </script>
 
 <template>
-  <div class="signal" ref="emitter" aria-hidden="true">
-    <i v-for="i in 3" :key="i"/>
-  </div>
+  <canvas ref="canvas" width="0" height="0" aria-hidden="true"/>
 </template>
 
 <style scoped>
-.signal { position:fixed; pointer-events:none; z-index:5 }
-i { position:absolute; inset:-80px; border-radius:50%; border:2px solid var(--target); box-shadow:0 0 12px var(--target); opacity:0 }
+canvas { position:fixed; inset:0; width:100%; height:100%; pointer-events:none; z-index:5 }
 </style>

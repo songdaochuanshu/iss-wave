@@ -10,8 +10,16 @@ const props = defineProps<{ now: number; item: Forecast; active: boolean }>()
 const pass = computed(() => props.item.pass)
 const warning = computed(() => props.item.orbit && epochWarning(props.item.orbit.epoch, props.now))
 const digits = computed(() => remaining(pass.value, props.now))
-const progress = computed(() => pass.value && props.active
-  ? (props.now-pass.value.start)/(pass.value.end-pass.value.start) : 0)
+const finalMinute = computed(() => {
+  const until = (pass.value?.start ?? Infinity)-props.now
+  return until > 0 && until <= 60000
+})
+const progress = computed(() => {
+  const event = pass.value
+  if (!event) return 0
+  if (finalMinute.value) return 1-(event.start-props.now)/60000
+  return props.active ? (props.now-event.start)/(event.end-event.start) : 0
+})
 </script>
 
 <template>
@@ -24,9 +32,10 @@ const progress = computed(() => pass.value && props.active
       <p v-else>{{ item.failed ? '请稍后再试或切换目标' : '可切换目标或更换观测地' }}</p>
     </div>
     <template v-else>
-      <p class="phase">{{ active ? '正在过境 · 剩余时间' : '距推荐过境还有' }}</p>
+      <p class="phase">{{ active ? '正在过境 · 剩余时间' : finalMinute ? '即将升起 · 最后一分钟' : '距推荐过境还有' }}</p>
       <ClockFace :digits/>
-      <div class="track" :key="pass.start" role="progressbar" aria-label="过境进度" :aria-valuenow="Math.round(progress*100)">
+      <div class="track" :key="pass.start + '-' + active" :class="{ closing:finalMinute }"
+        role="progressbar" :aria-label="finalMinute ? '升起前最后一分钟' : '过境进度'" :aria-valuenow="Math.round(progress*100)">
         <i :style="{ transform:'scaleX('+progress+')' }"/>
       </div>
       <div class="time">
@@ -39,6 +48,7 @@ const progress = computed(() => pass.value && props.active
       </p>
     </template>
     <p v-if="warning" class="warning" role="status">{{ warning }}，预报可能有偏差</p>
+    <slot :finalMinute="finalMinute"/>
   </div>
 </template>
 
@@ -58,13 +68,14 @@ h2 { font-size:clamp(21px,6vw,28px); letter-spacing:.09em }
 .track::before { left:-2px }
 .track::after { right:-2px }
 .track i { display:block; height:100%; background:var(--target); transform-origin:left; transition:transform 1s linear }
+.closing i { box-shadow:0 0 7px 1px var(--target) }
 .time { display:flex; justify-content:space-between; text-align:left; font-size:12px; margin-top:9px; color:#c6d8de }
 .time span:last-child { text-align:right }
 b { display:block; font:15px/1.5 var(--mono); color:var(--ink) }
 .warning,.empty p { margin-top:6px; font-size:13px }
 .empty { padding:18px 0 }
 @media (min-width:940px) {
-  .countdown { text-align:left; width:100%; margin:0; padding:40px 0 110px }
+  .countdown { text-align:left; width:100%; margin:0; padding:32px 0 72px }
   .catalog { display:flex; align-items:center; gap:14px }
   h2 { display:block; font-size:clamp(40px,3.8vw,64px); margin:12px 0 26px }
   .phase { margin:0; font-size:15px; letter-spacing:.16em }

@@ -1,22 +1,23 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, toRef, onMounted, onUnmounted, ref, watch } from 'vue'
 import type { Forecast } from '../composables/useOrbit'
 import { useMotion } from '../composables/useMotion'
 import type { Place } from '../lib/places'
 import CraftIcon from './CraftIcon.vue'
 import DomeGrid from './DomeGrid.vue'
-import { samplePath } from '../sky/path'
+import type { Path } from '../sky/path'
 import { drawSky } from '../sky/render'
 
-const props = defineProps<{ item: Forecast; place: Place; heading?: number; now: number }>()
+const props = defineProps<{ item: Forecast; path: Path | null; place: Place; heading?: number; now: number }>()
 const emit = defineEmits<{ pan: [degrees: number] }>()
 const anchor = ref<HTMLElement>()
 function marker() {
-  if (visible && anchor.value && !anchor.value.hidden) return anchor.value.getBoundingClientRect()
+  const pin = anchor.value
+  if (visible && pin && !pin.hidden && Number(pin.style.opacity) > .1) return pin.getBoundingClientRect()
 }
 defineExpose({ marker })
 const horizon = .61
-const path = computed(() => samplePath(props.item,props.place))
+const path = toRef(props,'path')
 const reduced = useMotion()
 const canvas = ref<HTMLCanvasElement>()
 const manual = ref<number>()
