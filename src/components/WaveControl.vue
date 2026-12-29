@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 import type { Target } from '../lib/targets'
 import WaveSignal from './WaveSignal.vue'
 
@@ -15,11 +15,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ wave: [] }>()
 const signal = ref<InstanceType<typeof WaveSignal>>()
-watch(() => props.body.id, () => signal.value?.stop())
 function send(event: MouseEvent) {
   if (props.busy || props.cooldown) return
   emit('wave')
-  signal.value?.send(event.currentTarget as HTMLElement, props.destination?.())
+  signal.value?.send(event.currentTarget as HTMLElement)
 }
 </script>
 
@@ -38,7 +37,7 @@ function send(event: MouseEvent) {
     <p class="feedback" role="status" aria-atomic="true">{{ feedback }}</p>
     <p v-if="!persistent">本机存储不可用，记录仅本次页面有效</p>
     <slot/>
-    <WaveSignal ref="signal"/>
+    <WaveSignal ref="signal" :key="body.id" :destination :accent="body.accent"/>
   </div>
 </template>
 
